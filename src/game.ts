@@ -143,7 +143,7 @@ export class Game {
   auto = false; // 봇(검증용)
   curveOn = true; // 층별 난이도 곡선(1층=1.0 유지, 2층부터 상승). ?curve=0 이면 이전 수치(비교용)
   // 층별 추가 배율 (가안): 체력/피해/수/이동속도
-  fHp(f = this.floor) { return this.curveOn ? 1 + 0.08 * (f - 1) + 0.015 * (f - 1) * (f - 1) : 1; }
+  fHp(f = this.floor) { return this.curveOn ? 1 + 0.08 * (f - 1) + 0.025 * (f - 1) * (f - 1) : 1; }
   fDmg(f = this.floor) { return this.curveOn ? 1 + 0.05 * (f - 1) : 1; }
   fCnt(f = this.floor) { return this.curveOn ? 1 + 0.05 * (f - 1) + 0.005 * (f - 1) * (f - 1) : 1; }
   fSpd(f = this.floor) { return this.curveOn ? Math.min(1.25, 1 + 0.025 * (f - 1)) : 1; }
@@ -540,7 +540,7 @@ export class Game {
     const pool = BOSSES.filter((b) => b.slot === slot);
     const bd = (forceId && BOSSES.find((b) => b.id === forceId)) || pool[Math.floor(this.rnd() * pool.length)];
     const extra = this.floor > 9 ? 1 + 0.45 * Math.floor((this.floor - 9) / 3) : 1;
-    const hp = BOSS_BASE_HP[slot] * bd.hp * extra * this.cm.eHp;
+    const hp = BOSS_BASE_HP[slot] * bd.hp * extra * (this.curveOn ? 1 + 0.15 * (this.floor - 1) : 1) * this.cm.eHp; // 후반 보스 체력 층 비례 강화(풀빌드 순살 방지)
     const ang = this.rnd() * Math.PI * 2; const dist = 340;
     const def: EnemyDef = { id: bd.id, anim: bd.move, hp, speed: bd.speed, dmg: bd.dmg, r: bd.r, scale: bd.scale, xp: 20, from: 1, weight: 0 };
     const e: Enemy = { def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: 0, flash: 0, face: 1, kx: 0, ky: 0, dmg: bd.dmg * (1 + 0.12 * (this.floor - 1)) * this.cm.eDmg,
@@ -1171,20 +1171,18 @@ export class Game {
     if (this.flashT > 0) { c.fillStyle = `rgba(255,255,255,${0.35 * (this.flashT / 0.5)})`; c.fillRect(0, 0, this.w, this.h); }
   }
 
-  // 보스 컷인: 등장/각성/처치 때 일러스트 패널이 비스듬히 슬라이드 인. 조작·게임 진행은 멈추지 않는 순수 연출
+  // 보스 컷인: 등장/각성/처치 때 일러스트 패널이 화면 중앙에 작게 슬라이드 인. 조작·게임 진행은 멈추지 않는 순수 연출
   drawCut() {
     const u = this.cut; if (!u) return; const img = bossArt[u.id]; if (!img) return;
     const c = this.ctx, w = this.w, h = this.h;
     const inT = 0.28, outT = 0.35; const kin = Math.min(1, u.t / inT), kout = Math.min(1, (u.dur - u.t) / outT);
     const ease = (x: number) => 1 - Math.pow(1 - x, 3); const pr = Math.min(ease(kin), ease(Math.max(0, kout))); const a = Math.min(1, pr * 1.6);
     const small = u.kind === 'p2';
-    const pw = Math.round(w * (small ? 0.5 : 0.64)), ph = Math.round(pw * 1.2);
-    const px = w - pw * pr, py = Math.round(h * 0.1);
-    const slant = 26;
+    const pw = Math.round(w * (small ? 0.32 : 0.44)), ph = Math.round(pw * 1.2);
+    const cx0 = Math.round((w - pw) / 2); const px = cx0 + Math.round((w - cx0) * (1 - pr)), py = Math.round(h * 0.12);
+    const slant = 18;
     c.save(); c.globalAlpha = a;
-    // 뒤 어둠
-    c.fillStyle = u.kind === 'kill' ? 'rgba(20,10,0,0.35)' : 'rgba(10,0,10,0.35)'; c.fillRect(0, py - 10, w, ph + 20);
-    c.beginPath(); c.moveTo(px + slant, py); c.lineTo(w, py); c.lineTo(w, py + ph); c.lineTo(px, py + ph); c.closePath();
+    c.beginPath(); c.moveTo(px + slant, py); c.lineTo(px + pw, py); c.lineTo(px + pw - slant, py + ph); c.lineTo(px, py + ph); c.closePath();
     c.save(); c.clip();
     const iw = img.width, ih = img.height; const sc = Math.max(pw / iw, ph / ih) * (1.04 + 0.04 * (u.t / u.dur));
     c.drawImage(img, px + pw / 2 - iw * sc / 2, py + ph / 2 - ih * sc / 2, iw * sc, ih * sc);
@@ -1192,15 +1190,16 @@ export class Game {
     const g = c.createLinearGradient(0, py + ph * 0.55, 0, py + ph); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); c.fillStyle = g; c.fillRect(px, py, pw, ph);
     c.restore();
     const edge = u.kind === 'kill' ? '#ffd24a' : u.slot === 3 ? '#ff4a3a' : u.slot === 2 ? '#c05bff' : '#ffb347';
-    c.strokeStyle = edge; c.lineWidth = 3; c.beginPath(); c.moveTo(px + slant, py); c.lineTo(px, py + ph); c.stroke();
-    // 이름
+    // 패널 외곽선
+    c.strokeStyle = edge; c.lineWidth = 3; c.beginPath(); c.moveTo(px + slant, py); c.lineTo(px + pw, py); c.lineTo(px + pw - slant, py + ph); c.lineTo(px, py + ph); c.closePath(); c.stroke();
+    // 이름 (패널 안쪽 아래)
     c.textAlign = 'right'; c.lineJoin = 'round';
-    let fs = small ? 22 : 28; c.font = `bold ${fs}px ${FONT}`; while (fs > 14 && c.measureText(u.name).width > pw - 24) { fs -= 2; c.font = `bold ${fs}px ${FONT}`; }
-    c.lineWidth = 5; c.strokeStyle = '#000'; c.fillStyle = '#fff'; c.strokeText(u.name, w - 12, py + ph - 30); c.fillText(u.name, w - 12, py + ph - 30);
-    c.font = `bold 13px ${FONT}`; c.fillStyle = u.kind === 'kill' ? '#ffe08a' : '#ffd9a0'; c.lineWidth = 4; c.strokeText(u.title, w - 12, py + ph - 10); c.fillText(u.title, w - 12, py + ph - 10);
+    let fs = small ? 18 : 22; c.font = `bold ${fs}px ${FONT}`; while (fs > 12 && c.measureText(u.name).width > pw - 24) { fs -= 2; c.font = `bold ${fs}px ${FONT}`; }
+    c.lineWidth = 5; c.strokeStyle = '#000'; c.fillStyle = '#fff'; c.strokeText(u.name, px + pw - 12, py + ph - 30); c.fillText(u.name, px + pw - 12, py + ph - 30);
+    c.font = `bold 12px ${FONT}`; c.fillStyle = u.kind === 'kill' ? '#ffe08a' : '#ffd9a0'; c.lineWidth = 4; c.strokeText(u.title, px + pw - 12, py + ph - 10); c.fillText(u.title, px + pw - 12, py + ph - 10);
     // 대사
     if (u.line) {
-      const lw = Math.round(w * (small ? 0.74 : 0.82)); const lx = Math.round((w - lw) / 2); c.font = `bold 14px ${FONT}`;
+      const lw = Math.round(w * (small ? 0.56 : 0.64)); const lx = Math.round((w - lw) / 2); c.font = `bold 14px ${FONT}`;
       const lines: string[] = []; let cur = ''; for (const ch of u.line) { if (c.measureText(cur + ch).width > lw - 24) { lines.push(cur); cur = ch; } else cur += ch; } if (cur) lines.push(cur);
       const bh = lines.length * 19 + 16, by = py + ph + 14; const shown = Math.min(u.line.length, Math.floor(Math.max(0, u.t - 0.2) * 40));
       c.fillStyle = 'rgba(8,4,14,0.82)'; c.fillRect(lx, by, lw, bh); c.strokeStyle = edge; c.lineWidth = 2; c.strokeRect(lx, by, lw, bh);
