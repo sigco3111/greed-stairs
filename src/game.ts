@@ -4,6 +4,7 @@ import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type
 
 const FONT = '"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif';
 export const FLOOR_SEC = 90;
+const bd3 = (n: number) => Math.max(1, Math.min(3, n));
 // 층별 테마: 바닥 타일 세트(0 돌, 16 이끼) + 곱연산 색조 + 이름
 export const THEMES: { set: number; tint: string; name: string }[] = [
   { set: 0, tint: '#ffffff', name: '지하 입구' },
@@ -18,7 +19,7 @@ export const THEMES: { set: number; tint: string; name: string }[] = [
 ];
 export const themeOf = (floor: number) => THEMES[(Math.max(1, floor) - 1) % THEMES.length];
 
-interface BossState { def: BossDef; cd: number; st: 'move' | 'wind' | 'dash'; stT: number; pat: Pat | null; pi: number; tx: number; ty: number; ang: number; alpha: number; atkT: number; enraged: boolean; }
+interface BossState { pats: Pat[]; p2: boolean; def: BossDef; cd: number; st: 'move' | 'wind' | 'dash'; stT: number; pat: Pat | null; pi: number; tx: number; ty: number; ang: number; alpha: number; atkT: number; enraged: boolean; }
 interface Enemy { def: EnemyDef; x: number; y: number; hp: number; maxhp: number; t: number; flash: number; face: number; kx: number; ky: number; dmg: number; boss?: BossState; burn?: { t: number; dps: number }; poison?: { t: number; dps: number }; slowT?: number; dotAcc?: number; }
 interface Hz { kind: 'circle' | 'ring' | 'line' | 'zone' | 'cone'; x: number; y: number; r: number; R: number; ang: number; len: number; w: number; warn: number; t: number; dmg: number; dur: number; done: boolean; tick: number; speed: number; spread: number; }
 interface EProj { x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; kind: string; }
@@ -66,6 +67,7 @@ export class Game {
   fxs: Fx[] = [];
   corpses: Corpse[] = [];
   dmgs: Dmg[] = [];
+  introT = 0; introSlot = 1; introX = 0; introY = 0; bannerSub = '';
   themeFrom = 0; themeT = 1; flashT = 0; sweepT = 0;
   time = 0; floor = 1; kills = 0; gold = 0; shake = 0; banner = ''; bannerT = 0; spawnAcc = 0;
   animT = 0;
@@ -172,9 +174,10 @@ export class Game {
     for (const c of this.corpses) c.t += dt;
     this.corpses = this.corpses.filter((c) => c.t < 1.2);
     this.shake = Math.max(0, this.shake - dt * 30);
-    if (this.bannerT > 0) this.bannerT -= dt;
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.bannerSub = ''; }
     if (this.themeT < 1) this.themeT = Math.min(1, this.themeT + dt / 1.6);
     if (this.flashT > 0) this.flashT -= dt;
+    if (this.introT > 0) { this.introT -= dt; if (this.introSlot === 3) this.shake = Math.max(this.shake, 3); }
     if (this.sweepT > 0) this.sweepT -= dt;
     if (this.state === 'dead') { this.deadT += dt; return; }
     if (this.state !== 'play') return;
@@ -354,10 +357,22 @@ export class Game {
     const ang = this.rnd() * Math.PI * 2; const dist = 340;
     const def: EnemyDef = { id: bd.id, anim: bd.move, hp, speed: bd.speed, dmg: bd.dmg, r: bd.r, scale: bd.scale, xp: 20, from: 1, weight: 0 };
     const e: Enemy = { def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: 0, flash: 0, face: 1, kx: 0, ky: 0, dmg: bd.dmg * (1 + 0.12 * (this.floor - 1)) * this.cm.eDmg,
-      boss: { def: bd, cd: 1.6, st: 'move', stT: 0, pat: null, pi: 0, tx: 0, ty: 0, ang: 0, alpha: 1, atkT: 0, enraged: false } };
+      boss: { def: bd, cd: 1.6, st: 'move', stT: 0, pat: null, pi: 0, pats: this.bossPats(bd), p2: false, tx: 0, ty: 0, ang: 0, alpha: 1, atkT: 0, enraged: false } };
     this.enemies.push(e); this.bossEnemy = e; this.bossSpawned = true;
-    this.banner = `${bd.name}`; this.bannerT = 2.6; this.shake = 8;
+    this.banner = `${bd.name}`; this.bannerT = 3; this.bannerSub = bd.title || ''; this.shake = 8;
+    this.introT = bd.slot === 3 ? 2.6 : bd.slot === 2 ? 2.0 : 1.4; this.introSlot = bd.slot; this.introX = e.x; this.introY = e.y; e.boss!.cd = 1.6 + this.introT * 0.6; e.boss!.alpha = bd.slot === 1 ? 1 : 0;
     this.fxs.push({ name: 'teleport', x: e.x, y: e.y - 20, t: 0, scale: 3 });
+    if (bd.slot === 1) { this.fxs.push({ name: 'dust_puff', x: e.x, y: e.y, t: 0, scale: 4 }); this.flashT = 0.35; }
+    else if (bd.slot === 2) { this.fxs.push({ name: 'lightning', x: e.x, y: e.y - 30, t: 0, scale: 4 }); this.rings.push({ x: e.x, y: e.y, r: 300, t: 0, dur: 0.9, col: '#ff3a3a' }); this.flashT = 0.5; }
+    else { this.fxs.push({ name: 'explosion', x: e.x, y: e.y - 20, t: 0, scale: 5 }); this.rings.push({ x: e.x, y: e.y, r: 420, t: 0, dur: 1.1, col: '#ffcf3a' }); this.rings.push({ x: e.x, y: e.y, r: 260, t: 0, dur: 0.8, col: '#ffffff' }); this.flashT = 0.6; this.shake = 14; }
+  }
+
+  // 층(슬롯)이 오를수록 패턴이 늘어남: 1슬롯 기본, 2슬롯 +낙하 폭격, 3슬롯 +탄막 +십자 레이저
+  bossPats(bd: BossDef): Pat[] {
+    const l: Pat[] = bd.patterns.slice();
+    const add: Pat[] = bd.slot === 2 ? ['rain'] : bd.slot === 3 ? ['barrage', 'cross'] : [];
+    for (const a of add) if (!l.includes(a)) l.push(a);
+    return l;
   }
 
   // ---------- 보스 AI ----------
@@ -365,11 +380,16 @@ export class Game {
     const b = e.boss!; const bd = b.def; const en = b.enraged ? 1.4 : 1;
     b.atkT = Math.max(0, b.atkT - dt);
     if (Math.abs(dx) > 4 && b.st !== 'dash') e.face = dx > 0 ? 1 : -1;
-    if (b.alpha < 1) b.alpha = Math.min(1, b.alpha + dt * 4);
+    if (b.alpha < 1) b.alpha = Math.min(1, b.alpha + dt * (this.introT > 0 ? 1.2 : 4));
+    if (!b.p2 && e.hp > 0 && e.hp <= e.maxhp * 0.5) {
+      b.p2 = true; { const cand: Pat[] = [bd.p2 as Pat, 'rain', 'barrage', 'cross']; const np = cand.find((x) => x && !b.pats.includes(x)); if (np) b.pats.push(np); } b.pi = b.pats.length - 1; b.cd = Math.min(b.cd, 0.8);
+      this.banner = '2페이즈 돌입'; this.bannerT = 2.4; this.bannerSub = `${bd.name} 각성: 패턴 강화`; this.shake = 10; this.flashT = 0.5; sfx('boss');
+      this.rings.push({ x: e.x, y: e.y, r: 260, t: 0, dur: 0.7, col: '#ff4a3a' }); this.fxs.push({ name: 'explosion', x: e.x, y: e.y - 20, t: 0, scale: 3 });
+    }
     if (b.st === 'move') {
       if (!bd.fixed && d > 70) { e.x += dx / d * bd.speed * en * dt; e.y += dy / d * bd.speed * en * dt; }
       b.cd -= dt;
-      if (b.cd <= 0) this.startPattern(e, bd.patterns[b.pi++ % bd.patterns.length]);
+      if (b.cd <= 0) this.startPattern(e, b.pats[b.pi++ % b.pats.length]);
     } else if (b.st === 'wind') {
       b.stT -= dt;
       if (b.stT <= 0) this.execPattern(e);
@@ -407,6 +427,17 @@ export class Game {
       this.newHz({ kind: 'zone', x: this.px + Math.cos(a2) * 170, y: this.py + Math.sin(a2) * 170, r: 78, warn: 0.9, dmg: dmg * 0.4, dur: 7 });
       b.stT = 0.9;
     }
+    else if (pat === 'barrage') { b.stT = 1.0; this.newHz({ kind: 'circle', x: e.x, y: e.y, r: 70, warn: 1.0, dmg: 0 }); }
+    else if (pat === 'rain') {
+      b.stT = 1.1;
+      for (let i = 0; i < (b.p2 ? 9 : 6); i++) { const a2 = this.rnd() * Math.PI * 2, rr = i === 0 ? 0 : 60 + this.rnd() * 170; this.newHz({ kind: 'circle', x: this.px + Math.cos(a2) * rr, y: this.py + Math.sin(a2) * rr, r: 62, warn: 0.9 + i * 0.28, dmg: dmg * 1.2 }); }
+    }
+    else if (pat === 'cross') {
+      b.stT = 1.0;
+      for (let i = 0; i < 4; i++) this.newHz({ kind: 'line', x: e.x, y: e.y - 10, ang: ang + i * Math.PI / 2, len: 760, w: 34, warn: 1.1, dmg: dmg * 1.4, dur: 0.3 });
+      if (b.p2) for (let i = 0; i < 4; i++) this.newHz({ kind: 'line', x: e.x, y: e.y - 10, ang: ang + Math.PI / 8 + i * Math.PI / 2, len: 760, w: 34, warn: 2.3, dmg: dmg * 1.4, dur: 0.3 });
+      for (let i = 0; i < 4; i++) this.newHz({ kind: 'line', x: e.x, y: e.y - 10, ang: ang + Math.PI / 4 + i * Math.PI / 2, len: 760, w: 34, warn: 1.7, dmg: dmg * 1.4, dur: 0.3 });
+    }
     else if (pat === 'teleport') {
       const a2 = this.rnd() * Math.PI * 2; b.tx = this.px + Math.cos(a2) * 180; b.ty = this.py + Math.sin(a2) * 180; b.stT = 0.9;
       this.newHz({ kind: 'circle', x: b.tx, y: b.ty, r: 70, warn: 0.9, dmg: dmg * 1.2 });
@@ -424,8 +455,12 @@ export class Game {
       const base = b.ang; const n = 7;
       for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * (1.0 / (n - 1)); this.eprojs.push({ x: e.x, y: e.y - 20, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, r: 10, dmg: e.dmg, life: 2.4, kind: b.def.id === 'mimic_gold' ? 'coin' : b.def.id === 'dragon' || b.def.id === 'ew2' ? 'fire' : 'orb' }); }
     }
+    if (pat === 'barrage') {
+      const kind = b.def.id === 'mimic_gold' ? 'coin' : b.def.id === 'dragon' || b.def.id === 'ew2' || b.def.id === 'trex' ? 'fire' : 'orb'; const rings = (b.enraged ? 3 : 2) + (b.p2 ? 1 : 0); this.shake = 5;
+      for (let k = 0; k < rings; k++) for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + k * 0.22 + this.rnd() * 0.02; const sp = 170 + k * 70; this.eprojs.push({ x: e.x, y: e.y - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 9, dmg: e.dmg * 0.9, life: 3.2, kind }); }
+    }
     if (pat === 'teleport') { e.x = b.tx; e.y = b.ty; b.alpha = 0.2; this.fxs.push({ name: 'teleport', x: e.x, y: e.y - 20, t: 0, scale: 2.4 }); }
-    b.st = 'move'; b.cd = (2.0 + this.rnd() * 0.8) / en;
+    b.st = 'move'; b.cd = (2.0 + this.rnd() * 0.8) / en * [1, 1, 0.92, 0.85][bd3(b.def.slot)] * (b.p2 ? 0.8 : 1);
   }
 
   spawnAround(x: number, y: number, n: number) {
@@ -893,6 +928,19 @@ export class Game {
       c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 14 * (1 - k) + 2; c.strokeStyle = `rgba(255,230,160,${0.55 * (1 - k)})`;
       c.beginPath(); c.arc(this.w / 2, this.h / 2, R, 0, Math.PI * 2); c.stroke(); c.restore();
     }
+    if (this.introT > 0) {
+      const tot = this.introSlot === 3 ? 2.6 : this.introSlot === 2 ? 2.0 : 1.4; const k = this.introT / tot; const w = this.w, h = this.h;
+      if (this.introSlot === 2) { // 어둠과 붉은 맥동
+        c.fillStyle = `rgba(20,0,10,${0.45 * Math.min(1, k * 2)})`; c.fillRect(0, 0, w, h);
+        c.strokeStyle = `rgba(255,40,40,${0.5 * k * (0.6 + 0.4 * Math.sin(this.animT * 14))})`; c.lineWidth = 26; c.strokeRect(0, 0, w, h);
+      } else if (this.introSlot === 3) { // 레터박스 + 경고
+        const bar = h * 0.1 * Math.min(1, (1 - k) * 8, k * 6); c.fillStyle = '#000'; c.fillRect(0, 0, w, bar); c.fillRect(0, h - bar, w, bar);
+        c.fillStyle = `rgba(60,0,0,${0.3 * k})`; c.fillRect(0, 0, w, h);
+        c.textAlign = 'center'; c.font = `bold 20px ${FONT}`; c.fillStyle = `rgba(255,70,50,${0.55 + 0.45 * Math.sin(this.animT * 16)})`; c.fillText('WARNING', w / 2, bar + 26);
+      } else { // 번쩍이는 하강 라인
+        c.fillStyle = `rgba(255,255,255,${0.22 * k})`; c.fillRect(0, 0, w, h);
+      }
+    }
     if (this.flashT > 0) { c.fillStyle = `rgba(255,255,255,${0.35 * (this.flashT / 0.5)})`; c.fillRect(0, 0, this.w, this.h); }
   }
 
@@ -1098,7 +1146,9 @@ export class Game {
     if (this.trans) { c.textAlign = 'left'; c.fillStyle = '#ffe9a8'; c.fillText('층 이동 선택', 10, 54 + this.weapons.length * 14 + 6); }
     if (this.bannerT > 0) {
       c.globalAlpha = Math.min(1, this.bannerT); c.textAlign = 'center'; { let fs = 34; c.font = `bold ${fs}px ${FONT}`; while (fs > 16 && c.measureText(this.banner).width > w - 24) { fs -= 2; c.font = `bold ${fs}px ${FONT}`; } } c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 6;
-      c.strokeText(this.banner, w / 2, this.h * 0.28); c.fillText(this.banner, w / 2, this.h * 0.28); c.globalAlpha = 1;
+      c.strokeText(this.banner, w / 2, this.h * 0.28); c.fillText(this.banner, w / 2, this.h * 0.28);
+      if (this.bannerSub) { c.font = `bold 15px ${FONT}`; c.fillStyle = '#ffd9a0'; c.lineWidth = 4; c.strokeText(this.bannerSub, w / 2, this.h * 0.28 + 28); c.fillText(this.bannerSub, w / 2, this.h * 0.28 + 28); }
+      c.globalAlpha = 1;
     }
     if (this.joy) {
       c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 3; c.beginPath(); c.arc(this.joy.ox, this.joy.oy, 50, 0, Math.PI * 2); c.stroke();

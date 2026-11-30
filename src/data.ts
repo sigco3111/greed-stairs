@@ -103,7 +103,7 @@ export const PASSIVES: Card[] = [
 ];
 
 // ---------- 보스 12종 ----------
-export type Pat = 'slam' | 'jumpslam' | 'dualslam' | 'ring' | 'fan' | 'laser' | 'charge' | 'summon' | 'zone' | 'teleport';
+export type Pat = 'barrage' | 'rain' | 'cross' | 'slam' | 'jumpslam' | 'dualslam' | 'ring' | 'fan' | 'laser' | 'charge' | 'summon' | 'zone' | 'teleport';
 
 export interface BossDef {
   id: string;
@@ -121,21 +121,23 @@ export interface BossDef {
   bodyH?: number; // custom: 몸 높이 기준 크기 맞춤용 (px, 원본 프레임 기준)
   patterns: Pat[];
   hint: string;
+  title?: string; // 등장 연출 부제
+  p2?: Pat; // 체력 50% 이하 2페이즈에서 추가되는 패턴
 }
 
 export const BOSSES: BossDef[] = [
-  { id: 'orc_chieftain', name: '오크 족장', slot: 1, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'attack', scale: 1.9, r: 26, hp: 1.0, speed: 70, dmg: 14, patterns: ['charge', 'summon'], hint: '돌진 + 졸개 소환' },
-  { id: 'mimic_gold', name: '황금 미믹', slot: 1, kind: 'voxel', idle: 'idle', move: 'hop', attack: 'bite', scale: 2.0, r: 26, hp: 0.9, speed: 85, dmg: 14, patterns: ['jumpslam', 'fan'], hint: '점프 낙하 + 금화 투척' },
-  { id: 'eye', name: '아이', slot: 1, kind: 'voxel', idle: 'idle', move: 'idle', attack: 'attack', scale: 2.4, r: 24, hp: 0.8, speed: 60, dmg: 12, patterns: ['laser', 'teleport'], hint: '직선 레이저 + 순간이동' },
-  { id: 'ew2', name: '암흑 마법사', slot: 1, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 22, hp: 0.9, speed: 60, dmg: 13, bodyH: 95, patterns: ['fan', 'zone'], hint: '부채꼴 투사 + 지속 장판' },
-  { id: 'dark_knight', name: '다크나이트', slot: 2, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'attack', scale: 2.0, r: 26, hp: 1.0, speed: 78, dmg: 18, patterns: ['charge', 'ring'], hint: '돌진 + 충격파 링' },
-  { id: 'ew3', name: '저주의 마법사', slot: 2, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 22, hp: 0.9, speed: 62, dmg: 17, bodyH: 53, patterns: ['summon', 'laser'], hint: '소환 + 저격' },
-  { id: 'worm', name: '불꽃 벌레', slot: 2, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 22, hp: 0.9, speed: 70, dmg: 17, bodyH: 41, patterns: ['zone', 'teleport'], hint: '불길 장판 + 땅속 순간이동' },
-  { id: 'mummy', name: '미이라', slot: 2, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 34, hp: 1.1, speed: 0, dmg: 18, fixed: true, bodyH: 75, patterns: ['dualslam', 'summon'], hint: '양손 내려치기(원형 경고 2곳) + 소환' },
-  { id: 'golem', name: '골렘', slot: 3, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'slam', scale: 1.6, r: 40, hp: 1.1, speed: 56, dmg: 22, patterns: ['slam', 'ring'], hint: '내려치기 + 충격파 링' },
-  { id: 'golem_magma', name: '마그마 골렘', slot: 3, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'slam', scale: 1.6, r: 40, hp: 1.1, speed: 56, dmg: 22, patterns: ['zone', 'slam'], hint: '용암 장판 + 내려치기' },
-  { id: 'trex', name: 'T-rex', slot: 3, kind: 'voxel', idle: 'idle', move: 'idle', attack: 'roar', scale: 2.2, r: 38, hp: 1.0, speed: 0, dmg: 22, fixed: true, patterns: ['ring', 'summon'], hint: '제자리 포효: 충격파 링 + 소환' },
-  { id: 'dragon', name: '드래곤', slot: 3, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 46, hp: 1.2, speed: 52, dmg: 24, flip: true, bodyH: 172, patterns: ['fan', 'zone'], hint: '부채꼴 화염 + 지속 장판' },
+  { id: 'orc_chieftain', name: '오크 족장', title: '지하 입구의 문지기', p2: 'rain', slot: 1, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'attack', scale: 1.9, r: 26, hp: 1.0, speed: 70, dmg: 14, patterns: ['charge', 'summon'], hint: '돌진 + 졸개 소환' },
+  { id: 'mimic_gold', name: '황금 미믹', title: '탐욕이 낳은 상자', p2: 'barrage', slot: 1, kind: 'voxel', idle: 'idle', move: 'hop', attack: 'bite', scale: 2.0, r: 26, hp: 0.9, speed: 85, dmg: 14, patterns: ['jumpslam', 'fan'], hint: '점프 낙하 + 금화 투척' },
+  { id: 'eye', name: '아이', title: '심연을 엿보는 눈', p2: 'cross', slot: 1, kind: 'voxel', idle: 'idle', move: 'idle', attack: 'attack', scale: 2.4, r: 24, hp: 0.8, speed: 60, dmg: 12, patterns: ['laser', 'teleport'], hint: '직선 레이저 + 순간이동' },
+  { id: 'ew2', name: '암흑 마법사', title: '어둠을 부르는 자', p2: 'barrage', slot: 1, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 22, hp: 0.9, speed: 60, dmg: 13, bodyH: 95, patterns: ['fan', 'zone'], hint: '부채꼴 투사 + 지속 장판' },
+  { id: 'dark_knight', name: '다크나이트', title: '몰락한 수호자', p2: 'cross', slot: 2, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'attack', scale: 2.0, r: 26, hp: 1.0, speed: 78, dmg: 18, patterns: ['charge', 'ring'], hint: '돌진 + 충격파 링' },
+  { id: 'ew3', name: '저주의 마법사', title: '저주를 엮는 자', p2: 'barrage', slot: 2, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 22, hp: 0.9, speed: 62, dmg: 17, bodyH: 53, patterns: ['summon', 'laser'], hint: '소환 + 저격' },
+  { id: 'worm', name: '불꽃 벌레', title: '땅속의 불꽃', p2: 'rain', slot: 2, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 22, hp: 0.9, speed: 70, dmg: 17, bodyH: 41, patterns: ['zone', 'teleport'], hint: '불길 장판 + 땅속 순간이동' },
+  { id: 'mummy', name: '미이라', title: '잠들지 못한 왕', p2: 'rain', slot: 2, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 34, hp: 1.1, speed: 0, dmg: 18, fixed: true, bodyH: 75, patterns: ['dualslam', 'summon'], hint: '양손 내려치기(원형 경고 2곳) + 소환' },
+  { id: 'golem', name: '골렘', title: '계단을 떠받치는 돌', p2: 'rain', slot: 3, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'slam', scale: 1.6, r: 40, hp: 1.1, speed: 56, dmg: 22, patterns: ['slam', 'ring'], hint: '내려치기 + 충격파 링' },
+  { id: 'golem_magma', name: '마그마 골렘', title: '끓어오르는 심장', p2: 'cross', slot: 3, kind: 'voxel', idle: 'idle', move: 'walk', attack: 'slam', scale: 1.6, r: 40, hp: 1.1, speed: 56, dmg: 22, patterns: ['zone', 'slam'], hint: '용암 장판 + 내려치기' },
+  { id: 'trex', name: 'T-rex', title: '태고의 폭군', p2: 'barrage', slot: 3, kind: 'voxel', idle: 'idle', move: 'idle', attack: 'roar', scale: 2.2, r: 38, hp: 1.0, speed: 0, dmg: 22, fixed: true, patterns: ['ring', 'summon'], hint: '제자리 포효: 충격파 링 + 소환' },
+  { id: 'dragon', name: '드래곤', title: '탐욕의 수호룡', p2: 'barrage', slot: 3, kind: 'custom', idle: 'idle', move: 'walk', attack: 'attack', hit: 'hit', scale: 1, r: 46, hp: 1.2, speed: 52, dmg: 24, flip: true, bodyH: 172, patterns: ['fan', 'zone'], hint: '부채꼴 화염 + 지속 장판' },
 ];
 
 export const BOSS_BASE_HP = { 1: 2400, 2: 6500, 3: 15000 } as const;
