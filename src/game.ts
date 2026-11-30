@@ -1,4 +1,5 @@
 import { BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { sfx } from './audio';
 import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
 const FONT = '"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif';
@@ -206,7 +207,7 @@ export class Game {
       for (const e of this.enemies) { const d = Math.hypot(e.x - this.px, e.y - this.py) || 1; if (d < 200) { e.kx += (e.x - this.px) / d * 500; e.ky += (e.y - this.py) / d * 500; } }
     }
     if (this.hp <= 0) {
-      this.state = 'dead'; this.deadT = 0; this.joy = null; this.endKind = 'dead';
+      sfx('dead'); this.state = 'dead'; this.deadT = 0; this.joy = null; this.endKind = 'dead';
       this.onDead?.();
     }
   }
@@ -269,6 +270,8 @@ export class Game {
 
   hurtPlayer(dmg: number) {
     if (this.invul > 0 || this.state !== 'play') return;
+    sfx('hurt');
+    sfx('hurt');
     dmg *= this.cm.taken * (this.relics.has('r_armor') ? 0.85 : 1);
     this.hp -= dmg; this.invul = 0.7; this.hurtT = 0.25; this.shake = 6;
     this.dmgs.push({ x: this.px, y: this.py - 40, v: -Math.round(dmg), t: 0 });
@@ -286,7 +289,7 @@ export class Game {
       if (this.bossDefeatT < 0) this.bossDefeatT = 0;
       this.bossDefeatT += dt;
       if (this.floor === 9 && !this.clearedOnce && this.bossDefeatT >= 2) {
-        this.clearedOnce = true; this.state = 'clear'; this.joy = null; this.onClear?.(); return;
+        this.clearedOnce = true; sfx('clear'); this.state = 'clear'; this.joy = null; this.onClear?.(); return;
       }
       if (this.bossDefeatT >= 3) this.nextFloor();
     } else if (alive && this.bossEnemy!.boss && !this.bossEnemy!.boss!.enraged && this.ft > 124) {
@@ -297,6 +300,7 @@ export class Game {
   jumpTo(f: number) { this.floor = f; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.bossEnemy = null; this.time = (f - 1) * FLOOR_SEC; this.banner = `${f}층`; this.bannerT = 2; this.level = Math.max(this.level, f * 3); }
 
   nextFloor() {
+    sfx('floor');
     this.floor++; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.bossEnemy = null;
     this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.2);
     this.banner = `${this.floor}층`; this.bannerT = 2.2;
@@ -320,6 +324,7 @@ export class Game {
   patLog: Record<string, number> = {};
 
   spawnBoss(forceId?: string) {
+    sfx('boss');
     const slot = this.slotOf(this.floor);
     const pool = BOSSES.filter((b) => b.slot === slot);
     const bd = (forceId && BOSSES.find((b) => b.id === forceId)) || pool[Math.floor(this.rnd() * pool.length)];
@@ -576,6 +581,7 @@ export class Game {
     if (mut === 'dark') dmg *= 1.3;
     const crit = this.rnd() < 0.08 + this.cm.crit + (this.relics.has('r_crit') ? 0.12 : 0); const d = Math.round(dmg * (crit ? 2 : 1));
     e.hp -= d; e.flash = 0.1; if (!e.boss) { e.kx += kx; e.ky += ky; }
+    sfx(e.hp <= 0 ? 'kill' : 'hit');
     this.dmgs.push({ x: e.x, y: e.y - 30, v: d, t: 0, crit });
     this.fxs.push({ name: 'hit_spark', x: e.x, y: e.y - 8, t: 0, scale: 1.2 });
     if (mut && e.hp > 0) this.applyMut(e, mut, d, src!);
@@ -672,7 +678,7 @@ export class Game {
       const d = Math.hypot(this.px - c.x, this.py - c.y);
       if (d < mag * 0.8) c.mag = true;
       if (c.mag) { const s = 380 * dt; c.x += (this.px - c.x) / (d || 1) * Math.min(s, d); c.y += (this.py - c.y) / (d || 1) * Math.min(s, d); }
-      if (d < 16) { this.gold += Math.round(c.v * this.cm.gold * (this.relics.has('r_gold') ? 1.3 : 1)); c.v = 0; }
+      if (d < 16) { sfx('gold'); this.gold += Math.round(c.v * this.cm.gold * (this.relics.has('r_gold') ? 1.3 : 1)); c.v = 0; }
     }
     this.coins = this.coins.filter((c) => c.v > 0);
     if (this.xp >= this.xpNeed) {
@@ -685,7 +691,7 @@ export class Game {
   // ---------- 레벨업 카드 ----------
   makeChoices() {
     this.choices = this.rollCards();
-    this.state = 'levelup';
+    this.state = 'levelup'; sfx('level');
     this.joy = null;
     this.onLevelUp?.(this.choices);
   }
