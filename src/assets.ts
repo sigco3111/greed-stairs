@@ -2,7 +2,7 @@ export interface Sheet {
   img: HTMLImageElement;
   fw: number;
   fh: number;
-  ax?: number; ay?: number; fps?: number;
+  ax?: number; ay?: number; fps?: number; loop?: boolean;
   n: number;
   ms?: number;
 }
@@ -61,8 +61,9 @@ export async function loadAssets(heroIds: string[], enemyIds: string[], onProgre
     track(loadImg(`fx/${f}_play.png`).then((img) => { fxSheets[f] = { img, fw: img.height, fh: img.height, n: Math.round(img.width / img.height) }; }));
   }
   // pixelfx(MIT) impacts: 프레임 크기가 제각각이라 가로 스트립 + 앵커(충격 중심)·fps를 직접 지정
-  for (const [f, fw, fh, n, ax, ay] of [['pfx_hit_spark', 136, 80, 16, 48, 44], ['pfx_blunt_hit', 128, 88, 28, 64, 50], ['pfx_crit_hit', 216, 136, 28, 88, 80]] as [string, number, number, number, number, number][]) {
-    track(loadImg(`fx/${f}.png`).then((img) => { fxSheets[f] = { img, fw, fh, n, ax, ay, fps: 30 }; }));
+  for (const [f, fw, fh, n, ax, ay] of [['pfx_hit_spark', 136, 80, 16, 48, 44], ['pfx_blunt_hit', 128, 88, 28, 64, 50], ['pfx_crit_hit', 216, 136, 28, 88, 80], ['pfx_spin_slash', 208, 104, 25, 104, 66], ['pfx_divine_shield', 88, 84, 36, 44, 46], ['pfx_sunburst', 128, 128, 10, 64, 64], ['pfx_blink_out', 136, 96, 49, 68, 60], ['pfx_blink_in', 136, 96, 43, 68, 64]] as [string, number, number, number, number, number][]) {
+    const fps = f === 'pfx_divine_shield' ? 15 : f === 'pfx_sunburst' ? 10 : 30;
+    track(loadImg(`fx/${f}.png`).then((img) => { fxSheets[f] = { img, fw, fh, n, ax, ay, fps, loop: f === 'pfx_divine_shield' }; }));
   }
   for (const id of ['orc_chieftain', 'mimic_gold', 'eye', 'ew2', 'dark_knight', 'ew3', 'worm', 'mummy', 'golem', 'golem_magma', 'trex', 'dragon']) track(loadImg(`bosses/art_${id}.jpg`).then((img) => { bossArt[id] = img; }));
   for (const [si, set] of ['stone', 'moss'].entries()) {

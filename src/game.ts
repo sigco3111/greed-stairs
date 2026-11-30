@@ -82,7 +82,7 @@ interface Proj { x: number; y: number; vx: number; vy: number; dmg: number; pier
 interface Gem { x: number; y: number; v: number; mag: boolean; }
 interface Coin { x: number; y: number; v: number; mag: boolean; }
 interface Slash { evo?: boolean; x: number; y: number; ang: number; arc: number; r: number; t: number; dur: number; }
-interface Fx { name: string; x: number; y: number; t: number; scale: number; flip?: boolean; }
+interface Fx { name: string; x: number; y: number; t: number; scale: number; flip?: boolean; life?: number; follow?: boolean; dy?: number; a?: number; }
 interface Corpse { id: string; x: number; y: number; t: number; face: number; scale: number; }
 interface Dmg { x: number; y: number; v: number; t: number; crit?: boolean; }
 interface Wpn { evo?: boolean; id: WeaponId; lv: number; t: number; alt: number; mut?: MutId; ang?: number; hitcd?: Map<Enemy, number>; }
@@ -235,8 +235,8 @@ export class Game {
     this.animT += dt;
     for (const d of this.dmgs) d.t += dt;
     this.dmgs = this.dmgs.filter((d) => d.t < 0.7);
-    for (const f of this.fxs) f.t += dt;
-    this.fxs = this.fxs.filter((f) => f.t < (fxSheets[f.name].n / (fxSheets[f.name].fps || 20)));
+    for (const f of this.fxs) { f.t += dt; if (f.follow) { f.x = this.px; f.y = this.py + (f.dy || 0); } }
+    this.fxs = this.fxs.filter((f) => f.t < (f.life ?? fxSheets[f.name].n / (fxSheets[f.name].fps || 20)));
     for (const s of this.slashes) s.t += dt;
     for (const r of this.rings) r.t += dt;
     this.rings = this.rings.filter((r) => r.t < r.dur);
@@ -405,21 +405,21 @@ export class Game {
     const S = this.skillDmg(); this.skillCdMax = kit.cd * (1 - (this.cdx.skillcd || 0)) * (1 - 0.02 * (this.perm.skcd || 0)); this.skillCd = this.skillCdMax; this.onSkill?.(id); this.skillFlash = 0.35; sfx('boss');
     const ring = (r: number, col: string) => this.rings.push({ x: this.px, y: this.py - 10, r, t: 0, dur: 0.5, col });
     if (id === 'hero_knight') {
-      ring(170, '#ffe08a'); this.fxs.push({ name: 'slash', x: this.px, y: this.py - 20, t: 0, scale: 4 }); this.shake = 6;
+      ring(170, '#ffe08a'); this.fxs.push({ name: 'pfx_spin_slash', x: this.px, y: this.py - 4, t: 0, scale: 2.1 }); this.fxs.push({ name: 'slash', x: this.px, y: this.py - 20, t: 0, scale: 4, a: 0.55 }); this.shake = 6;
       this.inRange(this.px, this.py, 170, (e) => { const [kx, ky] = this.pushEnemy(e, 260); this.hit(e, S * 1.8, kx, ky); });
     } else if (id === 'martial_hero') { this.skillKind = 'gale'; this.skillT = 4; this.invul = Math.max(this.invul, 0.6); ring(90, '#9be7ff'); this.fxs.push({ name: 'dust_puff', x: this.px, y: this.py, t: 0, scale: 2.4 }); }
     else if (id === 'medieval_warrior') { this.skillKind = 'rapid'; this.skillT = 3.5; ring(90, '#ffd24a'); this.fxs.push({ name: 'sparkle', x: this.px, y: this.py - 20, t: 0, scale: 2.4 }); }
     else if (id === 'hero_knight2') {
-      this.skillKind = 'guard'; this.skillT = 4; ring(140, '#8ec5ff'); this.fxs.push({ name: 'shield_bubble', x: this.px, y: this.py - 20, t: 0, scale: 3 });
+      this.skillKind = 'guard'; this.skillT = 4; ring(140, '#8ec5ff'); this.fxs.push({ name: 'pfx_divine_shield', x: this.px, y: this.py - 4, t: 0, scale: 1.25, life: 4, follow: true, dy: -4, a: 0.85 }); this.fxs.push({ name: 'shield_bubble', x: this.px, y: this.py - 20, t: 0, scale: 3, a: 0.5 });
       this.inRange(this.px, this.py, 140, (e) => { const [kx, ky] = this.pushEnemy(e, 320); this.hit(e, S * 0.8, kx, ky); });
     } else if (id === 'medieval_king') {
-      ring(300, '#ffcf5a'); this.fxs.push({ name: 'magic_circle', x: this.px, y: this.py - 10, t: 0, scale: 5 }); this.shake = 9;
+      ring(300, '#ffcf5a'); this.fxs.push({ name: 'magic_circle', x: this.px, y: this.py - 10, t: 0, scale: 5, a: 0.7 }); this.fxs.push({ name: 'pfx_sunburst', x: this.px, y: this.py - 10, t: 0, scale: 3.2, a: 0.8 }); this.shake = 9;
       this.inRange(this.px, this.py, 300, (e) => { const [kx, ky] = this.pushEnemy(e, 560); this.hit(e, S * 1.4, kx, ky); if (!e.boss) e.slowT = 2.5; });
     } else if (id === 'evil_wizard') {
-      const ox = this.px, oy = this.py; this.fxs.push({ name: 'teleport', x: ox, y: oy - 20, t: 0, scale: 2.6 });
+      const ox = this.px, oy = this.py; this.fxs.push({ name: 'pfx_blink_out', x: ox, y: oy + 6, t: 0, scale: 1.5 });
       this.inRange(ox, oy, 120, (e) => { const [kx, ky] = this.pushEnemy(e, 200); this.hit(e, S * 1.8, kx, ky); });
       this.px += this.ldx * 230; this.py += this.ldy * 230; this.invul = Math.max(this.invul, 1.2);
-      this.fxs.push({ name: 'teleport', x: this.px, y: this.py - 20, t: 0, scale: 2.6 }); ring(110, '#c79bff');
+      this.fxs.push({ name: 'pfx_blink_in', x: this.px, y: this.py + 6, t: 0, scale: 1.5 }); ring(110, '#c79bff');
     } else if (id === 'huntress') {
       for (let i = 0; i < 10; i++) { const a = this.rnd() * Math.PI * 2, d = 40 + this.rnd() * 260; const tg = this.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - this.px, e.y - this.py) < 340); const e = tg.length ? tg[Math.floor(this.rnd() * tg.length)] : null; this.skillQ.push({ t: 0.1 + i * 0.1, x: e ? e.x : this.px + Math.cos(a) * d, y: e ? e.y : this.py + Math.sin(a) * d, r: 56, dmg: S * 1.3, fx: 'arrow' }); }
       ring(60, '#9dffb0');
@@ -812,12 +812,12 @@ export class Game {
     const crit = this.rnd() < 0.08 + this.cm.crit + (this.relics.has('r_crit') ? 0.12 : 0); const d = Math.round(dmg * (crit ? 2 : 1));
     e.hp -= d; e.flash = 0.1; if (!e.boss) { e.kx += kx; e.ky += ky; }
     sfx(e.hp <= 0 ? 'kill' : 'hit');
-    this.dmgs.push({ x: e.x, y: e.y - 30, v: d, t: 0, crit });
+    if (crit || this.dmgs.length < 28) this.dmgs.push({ x: e.x, y: e.y - 30, v: d, t: 0, crit });
     // 타격 이펙트(pixelfx impacts): 일반=hit-spark(밀려나는 방향으로 튐), 치명타=crit-hit+약한 흔들림, 처치=blunt-hit 먼지 폭발
     const hx = e.x, hy = e.y - 8;
     if (crit) { this.fxs.push({ name: 'pfx_crit_hit', x: hx, y: hy, t: 0, scale: 0.9 }); this.shake = Math.max(this.shake, 2.5); }
-    else this.fxs.push({ name: 'pfx_hit_spark', x: hx, y: hy, t: 0, scale: 0.95, flip: kx < 0 });
-    if (e.hp <= 0 && !e.boss) this.fxs.push({ name: 'pfx_blunt_hit', x: hx, y: hy + 6, t: 0, scale: 0.85 });
+    else if (this.fxs.length < 34) this.fxs.push({ name: 'pfx_hit_spark', x: hx, y: hy, t: 0, scale: this.fxs.length > 18 ? 0.7 : 0.95, flip: kx < 0 });
+    if (e.hp <= 0 && !e.boss && this.fxs.length < 46) this.fxs.push({ name: 'pfx_blunt_hit', x: hx, y: hy + 6, t: 0, scale: 0.85 });
     if (mut && e.hp > 0) this.applyMut(e, mut, d, src!);
     if (e.hp <= 0) this.kill(e);
   }
@@ -1074,7 +1074,7 @@ export class Game {
     for (const p of this.eprojs) this.drawEProj(p);
     for (const s of this.slashes) this.drawSlash(s);
     this.drawExtras();
-    for (const f of this.fxs) { const sh = fxSheets[f.name]; const fr = Math.min(sh.n - 1, Math.floor(f.t * (sh.fps || 20))); this.drawSprite(sh, fr, f.x, f.y, f.scale, !!f.flip, sh.ax ?? sh.fw / 2, sh.ay ?? sh.fh / 2); }
+    for (const f of this.fxs) { const sh = fxSheets[f.name]; const raw = Math.floor(f.t * (sh.fps || 20)); const fr = sh.loop ? raw % sh.n : Math.min(sh.n - 1, raw); let al = f.a ?? 1; if (f.life) al *= Math.min(1, (f.life - f.t) / 0.4, f.t / 0.15 + 0.2); this.drawSprite(sh, fr, f.x, f.y, f.scale, !!f.flip, sh.ax ?? sh.fw / 2, sh.ay ?? sh.fh / 2, al); }
     // 피해 숫자
     c.textAlign = 'center';
     for (const d of this.dmgs) {
