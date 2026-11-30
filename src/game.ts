@@ -627,12 +627,23 @@ export class Game {
     return f;
   }
 
+  private tintCv: HTMLCanvasElement | null = null;
+
   drawSprite(s: Sheet, f: number, x: number, y: number, scale: number, flip: boolean, ax: number, ay: number, alpha = 1, tint = false) {
     const c = this.ctx;
     c.save(); c.translate(x, y); if (flip) c.scale(-1, 1);
     c.globalAlpha = alpha;
-    c.drawImage(s.img, f * s.fw, 0, s.fw, s.fh, -ax * scale, -ay * scale, s.fw * scale, s.fh * scale);
-    if (tint) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(-ax * scale, -ay * scale, s.fw * scale, s.fh * scale); }
+    if (tint) {
+      // 피격 플래시: 오프스크린에서 스프라이트 모양만 하얗게 칠한 뒤 그린다(화면 전체에 source-atop을 쓰면 흰 사각형이 생김)
+      if (!this.tintCv) this.tintCv = document.createElement('canvas');
+      const tc = this.tintCv; if (tc.width !== s.fw || tc.height !== s.fh) { tc.width = s.fw; tc.height = s.fh; }
+      const t2 = tc.getContext('2d')!; t2.clearRect(0, 0, tc.width, tc.height);
+      t2.globalCompositeOperation = 'source-over'; t2.drawImage(s.img, f * s.fw, 0, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      t2.globalCompositeOperation = 'source-atop'; t2.fillStyle = 'rgba(255,255,255,0.8)'; t2.fillRect(0, 0, tc.width, tc.height);
+      c.drawImage(tc, 0, 0, s.fw, s.fh, -ax * scale, -ay * scale, s.fw * scale, s.fh * scale);
+    } else {
+      c.drawImage(s.img, f * s.fw, 0, s.fw, s.fh, -ax * scale, -ay * scale, s.fw * scale, s.fh * scale);
+    }
     c.restore();
   }
 
