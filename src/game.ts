@@ -143,9 +143,9 @@ export class Game {
   auto = false; // 봇(검증용)
   curveOn = true; // 층별 난이도 곡선(1층=1.0 유지, 2층부터 상승). ?curve=0 이면 이전 수치(비교용)
   // 층별 추가 배율 (가안): 체력/피해/수/이동속도
-  fHp(f = this.floor) { return this.curveOn ? 1 + 0.12 * (f - 1) + 0.007 * (f - 1) * (f - 1) : 1; }
-  fDmg(f = this.floor) { return this.curveOn ? 1 + 0.06 * (f - 1) : 1; }
-  fCnt(f = this.floor) { return this.curveOn ? 1 + 0.08 * (f - 1) : 1; }
+  fHp(f = this.floor) { return this.curveOn ? 1 + 0.08 * (f - 1) + 0.015 * (f - 1) * (f - 1) : 1; }
+  fDmg(f = this.floor) { return this.curveOn ? 1 + 0.05 * (f - 1) : 1; }
+  fCnt(f = this.floor) { return this.curveOn ? 1 + 0.05 * (f - 1) + 0.005 * (f - 1) * (f - 1) : 1; }
   fSpd(f = this.floor) { return this.curveOn ? Math.min(1.25, 1 + 0.025 * (f - 1)) : 1; }
   sx = 0; sy = 0; faceT = 0; botGem: Gem | null = null; // 이동 위임: 조향 평활화/방향 전환 지연/목표 고정
   seed = 1;
