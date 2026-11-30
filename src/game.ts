@@ -4,6 +4,19 @@ import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type
 
 const FONT = '"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif';
 export const FLOOR_SEC = 90;
+// 층별 테마: 바닥 타일 세트(0 돌, 16 이끼) + 곱연산 색조 + 이름
+export const THEMES: { set: number; tint: string; name: string }[] = [
+  { set: 0, tint: '#ffffff', name: '지하 입구' },
+  { set: 0, tint: '#9db4ff', name: '차가운 회랑' },
+  { set: 0, tint: '#ff9f90', name: '핏빛 홀' },
+  { set: 16, tint: '#ffffff', name: '이끼 동굴' },
+  { set: 16, tint: '#8dffc8', name: '독 늪' },
+  { set: 16, tint: '#d49bff', name: '저주받은 숲' },
+  { set: 0, tint: '#ffbf7a', name: '용암 회랑' },
+  { set: 0, tint: '#a58ad0', name: '심연' },
+  { set: 16, tint: '#ff8a8a', name: '탐욕의 심장' },
+];
+export const themeOf = (floor: number) => THEMES[(Math.max(1, floor) - 1) % THEMES.length];
 
 interface BossState { def: BossDef; cd: number; st: 'move' | 'wind' | 'dash'; stT: number; pat: Pat | null; pi: number; tx: number; ty: number; ang: number; alpha: number; atkT: number; enraged: boolean; }
 interface Enemy { def: EnemyDef; x: number; y: number; hp: number; maxhp: number; t: number; flash: number; face: number; kx: number; ky: number; dmg: number; boss?: BossState; burn?: { t: number; dps: number }; poison?: { t: number; dps: number }; slowT?: number; dotAcc?: number; }
@@ -53,6 +66,7 @@ export class Game {
   fxs: Fx[] = [];
   corpses: Corpse[] = [];
   dmgs: Dmg[] = [];
+  themeFrom = 0; themeT = 1; flashT = 0; sweepT = 0;
   time = 0; floor = 1; kills = 0; gold = 0; shake = 0; banner = ''; bannerT = 0; spawnAcc = 0;
   animT = 0;
   hazards: Hz[] = [];
@@ -137,7 +151,7 @@ export class Game {
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
     this.hazards = []; this.eprojs = []; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
-    this.banner = '1층'; this.bannerT = 2.2;
+    this.banner = `1층 · ${themeOf(1).name}`; this.bannerT = 2.2; this.themeT = 1; this.flashT = 0; this.sweepT = 0;
     this.state = 'play';
   }
 
@@ -158,6 +172,9 @@ export class Game {
     this.corpses = this.corpses.filter((c) => c.t < 1.2);
     this.shake = Math.max(0, this.shake - dt * 30);
     if (this.bannerT > 0) this.bannerT -= dt;
+    if (this.themeT < 1) this.themeT = Math.min(1, this.themeT + dt / 1.6);
+    if (this.flashT > 0) this.flashT -= dt;
+    if (this.sweepT > 0) this.sweepT -= dt;
     if (this.state === 'dead') { this.deadT += dt; return; }
     if (this.state !== 'play') return;
 
@@ -297,15 +314,18 @@ export class Game {
     }
   }
 
-  jumpTo(f: number) { this.floor = f; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.bossEnemy = null; this.time = (f - 1) * FLOOR_SEC; this.banner = `${f}층`; this.bannerT = 2; this.level = Math.max(this.level, f * 3); }
+  jumpTo(f: number) { this.beginTheme(this.floor, f); this.floor = f; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.bossEnemy = null; this.time = (f - 1) * FLOOR_SEC; this.banner = `${f}층 · ${themeOf(f).name}`; this.bannerT = 2; this.level = Math.max(this.level, f * 3); }
 
   nextFloor() {
     sfx('floor');
+    this.beginTheme(this.floor, this.floor + 1);
     this.floor++; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.bossEnemy = null;
     this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.2);
-    this.banner = `${this.floor}층`; this.bannerT = 2.2;
+    this.banner = `${this.floor}층 · ${themeOf(this.floor).name}`; this.bannerT = 2.6;
     this.startTrans();
   }
+
+  beginTheme(from: number, to: number) { this.themeFrom = from; this.themeT = 0; this.flashT = 0.5; this.sweepT = 1.2; this.shake = Math.max(this.shake, 4); }
 
   startTrans() {
     const cards = this.rollCards();
@@ -833,6 +853,7 @@ export class Game {
     }
     c.globalAlpha = 1;
     c.restore();
+    this.drawFloorFx();
     this.drawHud();
   }
 
@@ -840,12 +861,28 @@ export class Game {
     const c = this.ctx; const ts = 64;
     const x0 = Math.floor((this.px - this.w / 2 / this.zoom) / ts) - 1, x1 = Math.ceil((this.px + this.w / 2 / this.zoom) / ts) + 1;
     const y0 = Math.floor((this.py - this.h / 2 / this.zoom) / ts) - 1, y1 = Math.ceil((this.py + this.h / 2 / this.zoom) / ts) + 1;
-    const set = this.floor >= 4 ? 16 : 0; // 4층부터 이끼 바닥
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      const idx = set + (((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4);
-      const img = tiles[idx]; if (!img) continue;
-      c.drawImage(img, tx * ts, ty * ts, ts, ts);
+    const cur = themeOf(this.floor), old = themeOf(this.themeFrom);
+    const layer = (th: { set: number; tint: string }, alpha: number) => {
+      c.globalAlpha = alpha;
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+        const img = tiles[th.set + (((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4)]; if (!img) continue;
+        c.drawImage(img, tx * ts, ty * ts, ts, ts);
+      }
+      c.globalCompositeOperation = 'multiply'; c.fillStyle = th.tint; c.fillRect(x0 * ts, y0 * ts, (x1 - x0 + 1) * ts, (y1 - y0 + 1) * ts); c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+    };
+    if (this.themeT < 1) layer(old, 1);
+    layer(cur, this.themeT);
+  }
+
+  drawFloorFx() {
+    const c = this.ctx;
+    if (this.sweepT > 0) { // 플레이어 중심에서 퍼지는 빛의 고리 (조작은 끊기지 않음)
+      const k = 1 - this.sweepT / 1.2; const R = k * Math.hypot(this.w, this.h) * 0.8;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 14 * (1 - k) + 2; c.strokeStyle = `rgba(255,230,160,${0.55 * (1 - k)})`;
+      c.beginPath(); c.arc(this.w / 2, this.h / 2, R, 0, Math.PI * 2); c.stroke(); c.restore();
     }
+    if (this.flashT > 0) { c.fillStyle = `rgba(255,255,255,${0.35 * (this.flashT / 0.5)})`; c.fillRect(0, 0, this.w, this.h); }
   }
 
   drawGem(x: number, y: number, v: number) {
