@@ -86,7 +86,7 @@ export const ENEMIES: EnemyDef[] = [
 
 export interface Card {
   id: string;
-  kind: 'weapon' | 'passive' | 'newweapon' | 'mutation' | 'relic' | 'curse';
+  kind: 'weapon' | 'passive' | 'newweapon' | 'mutation' | 'relic' | 'curse' | 'evolve';
   name: string;
   desc: string;
   weapon?: WeaponId;
@@ -203,6 +203,19 @@ export const RULES: RuleDef[] = [
   { id: 'hunger', name: '굶주림', desc: '초당 체력 -0.5, 경험치 +30% / 골드 +30%', fx: { drain: 0.5, xp: 1.3, gold: 1.3 } },
 ];
 
+// 무기 진화: 무기 Lv5 이상 + 해당 유물 보유 시 레벨업 카드로 진화 (한 번)
+export interface EvoDef { weapon: WeaponId; relic: string; name: string; desc: string; dmg: number; cd: number; range: number; count: number; pierce: number; full?: boolean; }
+export const EVOS: Record<WeaponId, EvoDef> = {
+  sword: { weapon: 'sword', relic: 'r_crit', name: '광휘의 검', desc: '전방위를 베는 황금 참격', dmg: 1.5, cd: 1, range: 1.35, count: 0, pierce: 0, full: true },
+  fist: { weapon: 'fist', relic: 'r_kill', name: '광란의 연타', desc: '전방위 난타, 더 빠르게', dmg: 1.4, cd: 0.7, range: 1.2, count: 0, pierce: 0, full: true },
+  spear: { weapon: 'spear', relic: 'r_boots', name: '폭풍창', desc: '창 2자루 추가, 끝없이 관통', dmg: 1.3, cd: 1, range: 1.1, count: 2, pierce: 99 },
+  bolt: { weapon: 'bolt', relic: 'r_xp', name: '유성탄', desc: '추적탄 2발 추가', dmg: 1.4, cd: 1, range: 1.1, count: 2, pierce: 0 },
+  bow: { weapon: 'bow', relic: 'r_luck', name: '천궁', desc: '화살 3발 추가, 관통 +3', dmg: 1.3, cd: 1, range: 1.1, count: 3, pierce: 3 },
+  orbit: { weapon: 'orbit', relic: 'r_aura', name: '파멸의 궤도', desc: '칼날 3개 추가, 궤도 확대', dmg: 1.5, cd: 1, range: 1.3, count: 3, pierce: 0 },
+  bomb: { weapon: 'bomb', relic: 'r_gold', name: '황금 폭격', desc: '폭탄 2발 추가, 강한 폭발', dmg: 1.5, cd: 1, range: 1.15, count: 2, pierce: 0 },
+  nova: { weapon: 'nova', relic: 'r_armor', name: '성역의 파동', desc: '범위 +50%, 더 자주', dmg: 1.5, cd: 0.8, range: 1.5, count: 0, pierce: 0 },
+};
+
 // 도감 달성 보너스: 부문별 50% / 100% 발견 시 영구 소폭 보너스 (누적)
 export type CxFx = { might?: number; xp?: number; gold?: number; taken?: number; hp?: number; speed?: number; magnet?: number };
 export interface CxSet { id: string; name: string; keys: string[]; tiers: { fx: CxFx; desc: string }[]; }
@@ -212,6 +225,7 @@ export const CODEX_SETS: CxSet[] = [
   { id: 'r', name: '유물', keys: RELICS.map((r) => 'r:' + r.id), tiers: [{ fx: { gold: 0.03 }, desc: '골드 획득 +3%' }, { fx: { gold: 0.04 }, desc: '골드 획득 +4% 추가 (총 +7%)' }] },
   { id: 'c', name: '저주', keys: CURSES.map((c) => 'c:' + c.id), tiers: [{ fx: { taken: 0.02 }, desc: '받는 피해 -2%' }, { fx: { taken: 0.03 }, desc: '받는 피해 -3% 추가 (총 -5%)' }] },
   { id: 'e', name: '몬스터', keys: ENEMIES.map((e) => 'e:' + e.id), tiers: [{ fx: { hp: 0.03 }, desc: '최대 체력 +3%' }, { fx: { hp: 0.04 }, desc: '최대 체력 +4% 추가 (총 +7%)' }] },
+  { id: 'v', name: '진화', keys: Object.keys(EVOS).map((k) => 'v:' + k), tiers: [{ fx: { gold: 0.02 }, desc: '골드 획득 +2%' }, { fx: { gold: 0.03 }, desc: '골드 획득 +3% 추가 (총 +5%)' }] },
   { id: 'b', name: '보스', keys: BOSSES.map((b) => 'e:' + b.id), tiers: [{ fx: { speed: 0.01, magnet: 0.05 }, desc: '이동속도 +1%, 흡수 범위 +5%' }, { fx: { speed: 0.02, magnet: 0.05 }, desc: '이동속도 +2%, 흡수 범위 +5% 추가 (총 +3%, +10%)' }] },
 ];
 export const cxNeed = (set: CxSet, tier: number) => Math.ceil(set.keys.length * (tier === 0 ? 0.5 : 1));

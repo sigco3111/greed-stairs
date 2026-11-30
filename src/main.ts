@@ -1,5 +1,5 @@
 import { loadAssets, heroSheets } from './assets';
-import { CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
+import { EVOS, CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
 import { loadSave, writeSave } from './save';
 import { Game } from './game';
 import { applyVol, bgm, sfx, unlock, vol } from './audio';
@@ -26,7 +26,7 @@ function buildHud() {
   (document.getElementById('dp') as HTMLElement).onclick = () => { save.opts.autoPick = !save.opts.autoPick; writeSave(save); buildHud(); if (save.opts.autoPick && game.state === 'levelup') game.pick(bestCard(game.choices)); };
 }
 function bestCard(cards: { kind: string }[]): number {
-  const rank: Record<string, number> = { mutation: 6, weapon: 5, newweapon: 4, relic: 4, passive: 3, curse: 0 };
+  const rank: Record<string, number> = { evolve: 9, mutation: 6, weapon: 5, newweapon: 4, relic: 4, passive: 3, curse: 0 };
   let bi = 0, bs = -1; cards.forEach((c, i) => { const sc = (rank[c.kind] ?? 1) + game.rnd() * 0.5; if (sc > bs) { bs = sc; bi = i; } }); return bi;
 }
 (window as any).__save = save; (window as any).__cx = CODEX_SETS;
@@ -91,6 +91,7 @@ function buildCodex() {
   menu.innerHTML = `<h1>도감</h1><div class="sub">부문별로 절반, 전부 발견하면 영구 보너스를 받습니다. 새로 발견한 보너스는 다음 도전부터 적용됩니다.</div>` +
     sec('무기', Object.values(WEAPONS).map((w) => ({ k: 'w:' + w.id, name: w.name, desc: w.desc }))) +
     sec('변이', Object.values(MUTS).map((m) => ({ k: 'm:' + m.id, name: m.name, desc: m.desc }))) +
+    sec('진화', Object.values(EVOS).map((e) => ({ k: 'v:' + e.weapon, name: e.name, desc: `${WEAPONS[e.weapon].name} Lv5+ & ${RELICS.find((r) => r.id === e.relic)!.name}: ${e.desc}` }))) +
     sec('유물', RELICS.map((r) => ({ k: 'r:' + r.id, name: r.name, desc: r.desc }))) +
     sec('저주', CURSES.map((c) => ({ k: 'c:' + c.id, name: c.name, desc: `+ ${c.up} / - ${c.down}` }))) +
     sec('몬스터', ENEMIES.map((e) => ({ k: 'e:' + e.id, name: ENEMY_KO[e.id] || e.id, desc: `체력 ${e.hp}` }))) +

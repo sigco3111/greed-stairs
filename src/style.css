@@ -41,3 +41,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 #deleg{position:fixed;left:8px;bottom:10px;display:flex;gap:6px;z-index:5}#deleg.hidden{display:none}#deleg button{background:rgba(20,16,30,.8);border:2px solid #4b3f63;border-radius:8px;color:#bdb3a0;font-size:12px;padding:6px 10px}#deleg button.on{border-color:#ffd86a;color:#ffd86a}
 input[type=range]{width:80%;max-width:360px;accent-color:#b996ee;margin:6px 0 14px}
 .bonus{font-size:11px;color:#9a93a8;margin:2px 0 6px;text-align:center}.bonus .on{color:#ffe08a}
+.card.evolve{border-color:#ffd84a;background:#3a2f12;box-shadow:0 0 14px #ffd84a88}.card.evolve b{color:#ffe36a}

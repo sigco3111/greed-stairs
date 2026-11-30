@@ -1,4 +1,4 @@
-import { BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
 import { sfx } from './audio';
 import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
@@ -26,11 +26,11 @@ const SHOW: Record<string, number> = { ew2: 120, ew3: 100, worm: 84, mummy: 150,
 interface Proj { x: number; y: number; vx: number; vy: number; dmg: number; pierce: number; life: number; kind: WeaponId; hit: Set<Enemy>; r: number; target?: Enemy; src?: Wpn; col?: string; tx?: number; ty?: number; }
 interface Gem { x: number; y: number; v: number; mag: boolean; }
 interface Coin { x: number; y: number; v: number; mag: boolean; }
-interface Slash { x: number; y: number; ang: number; arc: number; r: number; t: number; dur: number; }
+interface Slash { evo?: boolean; x: number; y: number; ang: number; arc: number; r: number; t: number; dur: number; }
 interface Fx { name: string; x: number; y: number; t: number; scale: number; }
 interface Corpse { id: string; x: number; y: number; t: number; face: number; scale: number; }
 interface Dmg { x: number; y: number; v: number; t: number; crit?: boolean; }
-interface Wpn { id: WeaponId; lv: number; t: number; alt: number; mut?: MutId; ang?: number; hitcd?: Map<Enemy, number>; }
+interface Wpn { evo?: boolean; id: WeaponId; lv: number; t: number; alt: number; mut?: MutId; ang?: number; hitcd?: Map<Enemy, number>; }
 interface Ring { x: number; y: number; r: number; t: number; dur: number; col: string; }
 
 export type GameState = 'menu' | 'play' | 'levelup' | 'dead' | 'clear' | 'end';
@@ -481,14 +481,15 @@ export class Game {
   }
 
   wstats(w: Wpn) {
-    const d = WEAPONS[w.id];
+    const d = WEAPONS[w.id]; const e = w.evo ? EVOS[w.id] : undefined;
     return {
-      dmg: d.dmg * (1 + 0.3 * (w.lv - 1)) * this.mods.might * this.cm.might,
-      cd: d.cd * Math.pow(0.92, w.lv - 1) * this.mods.haste * this.cm.cd,
-      range: d.range * (1 + 0.06 * (w.lv - 1)),
-      arc: (110 + w.lv * 8) * Math.PI / 180,
-      count: 1 + (w.lv >= 4 ? 1 : 0) + (w.lv >= 7 ? 1 : 0),
-      pierce: 3 + Math.floor(w.lv / 2),
+      dmg: d.dmg * (1 + 0.3 * (w.lv - 1)) * this.mods.might * this.cm.might * (e ? e.dmg : 1),
+      cd: d.cd * Math.pow(0.92, w.lv - 1) * this.mods.haste * this.cm.cd * (e ? e.cd : 1),
+      range: d.range * (1 + 0.06 * (w.lv - 1)) * (e ? e.range : 1),
+      arc: e && e.full ? Math.PI * 2 : (110 + w.lv * 8) * Math.PI / 180,
+      count: 1 + (w.lv >= 4 ? 1 : 0) + (w.lv >= 7 ? 1 : 0) + (e ? e.count : 0),
+      pierce: e && e.pierce >= 99 ? 99 : 3 + Math.floor(w.lv / 2),
+      extra: e ? e.count : 0, xpierce: e && e.pierce < 99 ? e.pierce : 0,
     };
   }
 
@@ -502,7 +503,7 @@ export class Game {
       if (w.id === 'nova') {
         w.t = s.cd;
         if (!this.nearest(s.range + 60)) { w.t = 0.1; continue; }
-        const col = w.mut ? MUTS[w.mut].color : '#9fd0ff';
+        const col = w.mut ? MUTS[w.mut].color : w.evo ? '#ffd84a' : '#9fd0ff';
         this.rings.push({ x: this.px, y: this.py, r: s.range, t: 0, dur: 0.4, col });
         for (const e of this.enemies.slice()) {
           const d = Math.hypot(e.x - this.px, e.y - this.py); if (d > s.range + e.def.r) continue;
@@ -513,11 +514,11 @@ export class Game {
       if (w.id === 'bomb') {
         const t = this.nearest(this.w / this.zoom * 0.5);
         if (!t) { w.t = 0.1; continue; }
-        const n = 1 + (w.lv >= 5 ? 1 : 0);
+        const n = 1 + (w.lv >= 5 ? 1 : 0) + s.extra;
         for (let i = 0; i < n; i++) {
           const tt = i === 0 ? t : (this.nearest(300, undefined) || t);
           const jx = (i ? (this.rnd() - 0.5) * 60 : 0), jy = (i ? (this.rnd() - 0.5) * 60 : 0);
-          this.projs.push({ x: this.px, y: this.py - 10, vx: (tt.x + jx - this.px) / 0.6, vy: (tt.y + jy - this.py) / 0.6, dmg: s.dmg, pierce: 1, life: 0.6, kind: 'bomb', hit: new Set(), r: 0, src: w, col: w.mut ? MUTS[w.mut].color : '#ffb84a', tx: tt.x + jx, ty: tt.y + jy });
+          this.projs.push({ x: this.px, y: this.py - 10, vx: (tt.x + jx - this.px) / 0.6, vy: (tt.y + jy - this.py) / 0.6, dmg: s.dmg, pierce: 1, life: 0.6, kind: 'bomb', hit: new Set(), r: 0, src: w, col: w.mut ? MUTS[w.mut].color : w.evo ? '#ffd84a' : '#ffb84a', tx: tt.x + jx, ty: tt.y + jy });
         }
         this.atkT = 0.3; w.t = s.cd; continue;
       }
@@ -526,7 +527,7 @@ export class Game {
         if (!t) { w.t = 0.05; continue; }
         const ang = Math.atan2(t.y - this.py, t.x - this.px);
         this.face = Math.cos(ang) >= 0 ? 1 : -1;
-        const arc = w.id === 'sword' ? s.arc : 150 * Math.PI / 180;
+        const arc = w.id === 'sword' || w.evo ? s.arc : 150 * Math.PI / 180;
         let hits = 0;
         for (const e of this.enemies.slice()) {
           const d = Math.hypot(e.x - this.px, e.y - this.py);
@@ -536,7 +537,7 @@ export class Game {
           if (Math.abs(da) > arc / 2) continue;
           this.hit(e, s.dmg, Math.cos(ang) * 140, Math.sin(ang) * 140, w); hits++;
         }
-        this.slashes.push({ x: this.px, y: this.py - 18, ang, arc, r: s.range, t: 0, dur: w.id === 'sword' ? 0.22 : 0.12 });
+        this.slashes.push({ x: this.px, y: this.py - 18, ang, arc, r: s.range, t: 0, dur: w.id === 'sword' ? 0.22 : 0.12, evo: w.evo });
         this.atkT = 0.25; w.alt++;
         w.t = s.cd;
       } else if (w.id === 'spear' || w.id === 'bolt' || w.id === 'bow') {
@@ -544,11 +545,11 @@ export class Game {
         if (!t) { w.t = 0.05; continue; }
         const base = Math.atan2(t.y - this.py, t.x - this.px);
         this.face = Math.cos(base) >= 0 ? 1 : -1;
-        const n = w.id === 'spear' ? s.count : w.id === 'bow' ? 1 + Math.floor((w.lv - 1) / 2) : 1 + Math.floor((w.lv - 1) / 3);
+        const n = (w.id === 'spear' ? s.count : w.id === 'bow' ? 1 + Math.floor((w.lv - 1) / 2) : 1 + Math.floor((w.lv - 1) / 3)) + (w.id === 'spear' ? 0 : s.extra);
         for (let i = 0; i < n; i++) {
           const spread = n > 1 ? (i - (n - 1) / 2) * (w.id === 'bow' ? 0.14 : 0.22) : 0;
           const a = base + spread; const sp = def.speed!;
-          this.projs.push({ x: this.px, y: this.py - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: s.dmg, pierce: w.id === 'spear' ? s.pierce : w.id === 'bow' ? 1 + (w.lv >= 5 ? 1 : 0) + (w.lv >= 8 ? 1 : 0) : 1, life: s.range / sp, kind: w.id, hit: new Set(), r: w.id === 'spear' ? 12 : w.id === 'bow' ? 7 : 11, src: w, col: w.mut ? MUTS[w.mut].color : undefined, target: w.id === 'bolt' ? (i === 0 ? t : this.nearest(450) || t) : undefined });
+          this.projs.push({ x: this.px, y: this.py - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: s.dmg, pierce: w.id === 'spear' ? s.pierce : w.id === 'bow' ? 1 + (w.lv >= 5 ? 1 : 0) + (w.lv >= 8 ? 1 : 0) + s.xpierce : 1, life: s.range / sp, kind: w.id, hit: new Set(), r: w.id === 'spear' ? 12 : w.id === 'bow' ? 7 : 11, src: w, col: w.mut ? MUTS[w.mut].color : w.evo ? '#ffd84a' : undefined, target: w.id === 'bolt' ? (i === 0 ? t : this.nearest(450) || t) : undefined });
         }
         this.atkT = 0.3;
         w.t = s.cd;
@@ -655,7 +656,7 @@ export class Game {
 
   updateOrbit(w: Wpn, dt: number) {
     w.ang = (w.ang || 0) + dt * (3.0 + w.lv * 0.12); if (!w.hitcd) w.hitcd = new Map();
-    const s = this.wstats(w); const n = 2 + Math.floor(w.lv / 3);
+    const s = this.wstats(w); const n = 2 + Math.floor(w.lv / 3) + s.extra;
     for (const [k, v] of w.hitcd) { if (v - dt <= 0 || k.hp <= 0) w.hitcd.delete(k); else w.hitcd.set(k, v - dt); }
     for (let i = 0; i < n; i++) {
       const a = w.ang + i / n * Math.PI * 2; const bx = this.px + Math.cos(a) * s.range, by = this.py - 14 + Math.sin(a) * s.range * 0.8;
@@ -719,6 +720,8 @@ export class Game {
 
   rollCards(): Card[] {
     const pool: Card[] = [];
+    const evoCards: Card[] = [];
+    for (const w of this.weapons) if (w.lv >= 5 && !w.evo && this.relics.has(EVOS[w.id].relic)) { const e = EVOS[w.id]; evoCards.push({ id: 'evo_' + w.id, kind: 'evolve', weapon: w.id, name: `진화: ${WEAPONS[w.id].name} → ${e.name}`, desc: e.desc }); }
     for (const w of this.weapons) {
       if (w.lv < 8) pool.push({ id: 'up_' + w.id, kind: 'weapon', weapon: w.id, name: `${WEAPONS[w.id].name} Lv${w.lv + 1}`, desc: '피해 +30%, 쿨타임 -8%, 범위 증가' });
     }
@@ -737,12 +740,13 @@ export class Game {
     const out: Card[] = [];
     const nc = this.relics.has('r_luck') ? 4 : 3;
     while (out.length < nc && pool.length) { const c = pool.splice(Math.floor(this.rnd() * pool.length), 1)[0]; out.push(c); for (let i = pool.length - 1; i >= 0; i--) if (pool[i].id === c.id) pool.splice(i, 1); }
+    if (evoCards.length) { for (const ec of evoCards.slice().reverse()) { if (!out.find((o) => o.id === ec.id)) { if (out.length >= nc) out.pop(); out.unshift(ec); } } }
     return out;
   }
 
   pick(i: number) {
     const c = this.choices[i]; if (!c || this.state !== 'levelup') return;
-    this.discover(c.kind === 'weapon' || c.kind === 'passive' ? '' : c.kind === 'newweapon' ? 'w:' + c.weapon : c.kind === 'mutation' ? 'm:' + c.mut : c.kind === 'relic' ? 'r:' + c.id : 'c:' + c.id);
+    this.discover(c.kind === 'weapon' || c.kind === 'passive' ? '' : c.kind === 'evolve' ? 'v:' + c.weapon : c.kind === 'newweapon' ? 'w:' + c.weapon : c.kind === 'mutation' ? 'm:' + c.mut : c.kind === 'relic' ? 'r:' + c.id : 'c:' + c.id);
     this.applyCard(c);
     this.state = 'play';
     this.choices = [];
@@ -750,7 +754,13 @@ export class Game {
   }
 
   applyCard(c: Card) {
-    if (c.kind === 'weapon') { this.weapons.find((w) => w.id === c.weapon)!.lv++; }
+    if (c.kind === 'evolve') {
+      const w = this.weapons.find((x) => x.id === c.weapon); if (!w || w.evo) return; w.evo = true; this.discover('v:' + w.id); sfx('level'); sfx('boss');
+      const e = EVOS[w.id]; this.banner = `진화! ${WEAPONS[w.id].name} → ${e.name}`; this.bannerT = 3; this.flashT = 0.6; this.shake = 8;
+      this.rings.push({ x: this.px, y: this.py, r: 190, t: 0, dur: 0.7, col: '#ffd84a' }); this.rings.push({ x: this.px, y: this.py, r: 120, t: 0, dur: 0.5, col: '#ffffff' });
+      this.fxs.push({ name: 'level_up', x: this.px, y: this.py - 10, t: 0, scale: 3 }); this.fxs.push({ name: 'sparkle', x: this.px, y: this.py - 30, t: 0, scale: 3 });
+    }
+    else if (c.kind === 'weapon') { this.weapons.find((w) => w.id === c.weapon)!.lv++; }
     else if (c.kind === 'relic') { this.relics.add(c.id); if (c.id === 'r_luck') { /* 다음 레벨업부터 */ } }
     else if (c.kind === 'curse') {
       this.curses.push(c.id); const d = CURSES.find((x) => x.id === c.id)!; const f = d.fx as Record<string, number>; const cm = this.cm as unknown as Record<string, number>;
@@ -1030,7 +1040,7 @@ export class Game {
       c.globalAlpha = (1 - k) * 0.18; c.fillStyle = r.col; c.fill(); c.restore();
     }
     for (const w of this.weapons) if (w.id === 'orbit') {
-      const s = this.wstats(w); const n = 2 + Math.floor(w.lv / 3); const col = w.mut ? MUTS[w.mut].color : '#cfe6ff';
+      const s = this.wstats(w); const n = 2 + Math.floor(w.lv / 3) + s.extra; const col = w.mut ? MUTS[w.mut].color : w.evo ? '#ffd84a' : '#cfe6ff';
       for (let i = 0; i < n; i++) {
         const a = (w.ang || 0) + i / n * Math.PI * 2; const bx = this.px + Math.cos(a) * s.range, by = this.py - 14 + Math.sin(a) * s.range * 0.8;
         c.save(); c.translate(bx, by); c.rotate(a + Math.PI / 2 + this.animT * 6);
@@ -1046,7 +1056,7 @@ export class Game {
     c.save(); c.translate(s.x, s.y);
     c.globalAlpha = 1 - k; c.lineCap = 'round';
     const r = s.r * (0.75 + 0.25 * k);
-    c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 10 * (1 - k) + 2;
+    c.strokeStyle = s.evo ? 'rgba(255,216,74,0.97)' : 'rgba(255,255,255,0.95)'; c.lineWidth = (s.evo ? 14 : 10) * (1 - k) + 2;
     c.beginPath(); c.arc(0, 0, r, a0 + (a1 - a0) * k * 0.4, a1); c.stroke();
     c.strokeStyle = 'rgba(120,200,255,0.7)'; c.lineWidth = 4;
     c.beginPath(); c.arc(0, 0, r - 6, a0 + (a1 - a0) * k * 0.4, a1); c.stroke();
@@ -1084,10 +1094,10 @@ export class Game {
     c.fillText(`골드 ${this.gold}`, w - 10, 31); c.fillStyle = '#ddd'; c.fillText(`처치 ${this.kills}`, w - 10, 48);
     // 무기
     c.textAlign = 'left'; c.font = `bold 11px ${FONT}`; c.fillStyle = '#ddd';
-    this.weapons.forEach((wp, i) => c.fillText(`${WEAPONS[wp.id].name} Lv${wp.lv}${wp.mut ? ' [' + MUTS[wp.mut].name + ']' : ''}`, 10, 54 + i * 14));
+    this.weapons.forEach((wp, i) => c.fillText(`${wp.evo ? EVOS[wp.id].name : WEAPONS[wp.id].name} Lv${wp.lv}${wp.mut ? ' [' + MUTS[wp.mut].name + ']' : ''}`, 10, 54 + i * 14));
     if (this.trans) { c.textAlign = 'left'; c.fillStyle = '#ffe9a8'; c.fillText('층 이동 선택', 10, 54 + this.weapons.length * 14 + 6); }
     if (this.bannerT > 0) {
-      c.globalAlpha = Math.min(1, this.bannerT); c.textAlign = 'center'; c.font = `bold 34px ${FONT}`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 6;
+      c.globalAlpha = Math.min(1, this.bannerT); c.textAlign = 'center'; { let fs = 34; c.font = `bold ${fs}px ${FONT}`; while (fs > 16 && c.measureText(this.banner).width > w - 24) { fs -= 2; c.font = `bold ${fs}px ${FONT}`; } } c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 6;
       c.strokeText(this.banner, w / 2, this.h * 0.28); c.fillText(this.banner, w / 2, this.h * 0.28); c.globalAlpha = 1;
     }
     if (this.joy) {
