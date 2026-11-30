@@ -17,6 +17,60 @@ export const THEMES: { set: number; tint: string; name: string }[] = [
   { set: 0, tint: '#a58ad0', name: '심연' },
   { set: 16, tint: '#ff8a8a', name: '탐욕의 심장' },
 ];
+
+// 층 테마별 바닥 모양 오버레이 (코드로 직접 그림, 외부 에셋 없음). 64px 타일 4변형 캐시
+const shapeCache: HTMLCanvasElement[][] = [];
+function rnd(seed: number) { let x = seed * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }
+function shapeTile(theme: number, v: number): HTMLCanvasElement {
+  shapeCache[theme] ??= [];
+  if (shapeCache[theme][v]) return shapeCache[theme][v];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d')!;
+  const r = rnd(theme * 17 + v * 5 + 3);
+  const line = (col: string, w: number, pts: number[][]) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); c.stroke(); };
+  switch (theme) {
+    case 0: // 지하 입구: 큰 사각 석판 + 균열
+      c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 61, 61);
+      c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1; c.strokeRect(4.5, 4.5, 55, 55);
+      if (v % 2) line('rgba(0,0,0,0.45)', 2, [[10 + r() * 10, 12], [24, 28], [20 + r() * 10, 44], [34, 58]]);
+      break;
+    case 1: // 차가운 회랑: 마름모(다이아) 얼음 타일
+      c.strokeStyle = 'rgba(190,225,255,0.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(32, 2); c.lineTo(62, 32); c.lineTo(32, 62); c.lineTo(2, 32); c.closePath(); c.stroke();
+      c.fillStyle = 'rgba(220,240,255,0.14)'; c.fill();
+      line('rgba(255,255,255,0.5)', 1, [[22, 22], [30, 18]]);
+      break;
+    case 2: // 핏빛 홀: 어두운 줄눈 벽돌 + 핏자국
+      c.fillStyle = 'rgba(40,0,0,0.5)'; c.fillRect(0, 30, 64, 4); c.fillRect(0, 0, 64, 3); c.fillRect(v % 2 ? 16 : 40, 0, 3, 32); c.fillRect(v % 2 ? 44 : 20, 32, 3, 32);
+      c.fillStyle = 'rgba(160,10,10,0.55)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(8 + r() * 48, 8 + r() * 48, 2 + r() * 4, 0, 7); c.fill(); }
+      break;
+    case 3: // 이끼 동굴: 둥근 자갈 + 이끼 덩어리
+      c.strokeStyle = 'rgba(0,30,0,0.5)'; c.lineWidth = 2; for (const [x, y, rr] of [[16, 16, 13], [46, 18, 12], [18, 47, 12], [48, 46, 13]]) { c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke(); }
+      c.fillStyle = 'rgba(90,170,60,0.4)'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(r() * 64, r() * 64, 3 + r() * 5, 0, 7); c.fill(); }
+      break;
+    case 4: // 독 늪: 물결 + 거품
+      c.strokeStyle = 'rgba(160,255,120,0.4)'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { const y = 12 + i * 20 + (v % 2) * 4; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(16, y - 8, 32, y + 8, 48, y - 4); c.lineTo(64, y); c.stroke(); }
+      c.fillStyle = 'rgba(200,255,150,0.35)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(r() * 64, r() * 64, 2 + r() * 3, 0, 7); c.fill(); }
+      break;
+    case 5: // 저주받은 숲: 나무 널빤지 + 뿌리/가시
+      c.fillStyle = 'rgba(20,0,30,0.5)'; for (const x of [0, 21, 42]) c.fillRect(x, 0, 3, 64);
+      line('rgba(70,20,90,0.8)', 3, [[10, 64], [14, 40], [26, 30], [24, 10]]); line('rgba(70,20,90,0.8)', 2, [[14, 40], [4, 28]]);
+      c.fillStyle = 'rgba(200,120,255,0.5)'; c.beginPath(); c.arc(40 + r() * 16, 20 + r() * 30, 3, 0, 7); c.fill();
+      break;
+    case 6: // 용암 회랑: 육각 균열 + 빛나는 용암 틈
+      c.strokeStyle = 'rgba(255,120,20,0.9)'; c.lineWidth = 2.5; c.shadowColor = '#ff6a00'; c.shadowBlur = 6;
+      line('rgba(255,120,20,0.9)', 2.5, [[0, 20], [14, 26], [22, 44], [40, 50], [64, 44]]); line('rgba(255,150,30,0.9)', 2, [[22, 44], [26, 64]]); line('rgba(255,150,30,0.9)', 2, [[14, 26], [20, 0]]);
+      c.shadowBlur = 0; c.strokeStyle = 'rgba(30,10,0,0.55)'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 61, 61);
+      break;
+    case 7: // 심연: 동심 원형 룬 문양
+      c.strokeStyle = 'rgba(190,150,255,0.5)'; c.lineWidth = 2; c.beginPath(); c.arc(32, 32, 26, 0, 7); c.stroke(); c.beginPath(); c.arc(32, 32, 14, 0, 7); c.stroke();
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + v * 0.3; line('rgba(190,150,255,0.5)', 2, [[32 + Math.cos(a) * 14, 32 + Math.sin(a) * 14], [32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26]]); }
+      c.fillStyle = 'rgba(0,0,20,0.35)'; c.fillRect(0, 0, 64, 64); break;
+    default: // 탐욕의 심장: 육각 맥관 + 금화 문양
+      c.strokeStyle = 'rgba(255,60,60,0.6)'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; const x = 32 + Math.cos(a) * 26, y = 32 + Math.sin(a) * 26; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); c.stroke();
+      c.fillStyle = 'rgba(255,210,60,0.55)'; c.beginPath(); c.arc(32, 32, 7, 0, 7); c.fill(); c.strokeStyle = 'rgba(120,70,0,0.8)'; c.lineWidth = 1.5; c.stroke();
+      line('rgba(255,40,40,0.5)', 1.5, [[32, 39], [32, 58]]); line('rgba(255,40,40,0.5)', 1.5, [[32, 25], [32, 6]]);
+  }
+  return (shapeCache[theme][v] = cv);
+}
 export const themeOf = (floor: number) => THEMES[(Math.max(1, floor) - 1) % THEMES.length];
 
 interface BossState { pats: Pat[]; p2: boolean; def: BossDef; cd: number; st: 'move' | 'wind' | 'dash'; stT: number; pat: Pat | null; pi: number; tx: number; ty: number; ang: number; alpha: number; atkT: number; enraged: boolean; }
@@ -908,17 +962,19 @@ export class Game {
     const x0 = Math.floor((this.px - this.w / 2 / this.zoom) / ts) - 1, x1 = Math.ceil((this.px + this.w / 2 / this.zoom) / ts) + 1;
     const y0 = Math.floor((this.py - this.h / 2 / this.zoom) / ts) - 1, y1 = Math.ceil((this.py + this.h / 2 / this.zoom) / ts) + 1;
     const cur = themeOf(this.floor), old = themeOf(this.themeFrom);
-    const layer = (th: { set: number; tint: string }, alpha: number) => {
+    const layer = (th: { set: number; tint: string }, alpha: number, ti: number) => {
       c.globalAlpha = alpha;
       for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
         const img = tiles[th.set + (((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4)]; if (!img) continue;
         c.drawImage(img, tx * ts, ty * ts, ts, ts);
       }
       c.globalCompositeOperation = 'multiply'; c.fillStyle = th.tint; c.fillRect(x0 * ts, y0 * ts, (x1 - x0 + 1) * ts, (y1 - y0 + 1) * ts); c.globalCompositeOperation = 'source-over';
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) c.drawImage(shapeTile(ti, (((tx * 3 + ty * 7) % 4) + 4) % 4), tx * ts, ty * ts, ts, ts);
       c.globalAlpha = 1;
     };
-    if (this.themeT < 1) layer(old, 1);
-    layer(cur, this.themeT);
+    const idx = (f: number) => (Math.max(1, f) - 1) % THEMES.length;
+    if (this.themeT < 1) layer(old, 1, idx(this.themeFrom));
+    layer(cur, this.themeT, idx(this.floor));
   }
 
   drawFloorFx() {
