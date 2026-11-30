@@ -1,4 +1,4 @@
-import { EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { eKey, EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
 import { sfx } from './audio';
 import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
@@ -74,7 +74,7 @@ function shapeTile(theme: number, v: number): HTMLCanvasElement {
 export const themeOf = (floor: number) => THEMES[(Math.max(1, floor) - 1) % THEMES.length];
 
 interface BossState { pats: Pat[]; p2: boolean; def: BossDef; cd: number; st: 'move' | 'wind' | 'dash'; stT: number; pat: Pat | null; pi: number; tx: number; ty: number; ang: number; alpha: number; atkT: number; enraged: boolean; }
-interface Enemy { def: EnemyDef; x: number; y: number; hp: number; maxhp: number; t: number; flash: number; face: number; kx: number; ky: number; dmg: number; boss?: BossState; burn?: { t: number; dps: number }; poison?: { t: number; dps: number }; slowT?: number; dotAcc?: number; }
+interface Enemy { at?: number; st?: number; dx?: number; dy?: number; elite?: boolean; def: EnemyDef; x: number; y: number; hp: number; maxhp: number; t: number; flash: number; face: number; kx: number; ky: number; dmg: number; boss?: BossState; burn?: { t: number; dps: number }; poison?: { t: number; dps: number }; slowT?: number; dotAcc?: number; }
 interface Hz { kind: 'circle' | 'ring' | 'line' | 'zone' | 'cone'; x: number; y: number; r: number; R: number; ang: number; len: number; w: number; warn: number; t: number; dmg: number; dur: number; done: boolean; tick: number; speed: number; spread: number; }
 interface EProj { x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; kind: string; }
 const SHOW: Record<string, number> = { ew2: 120, ew3: 100, worm: 84, mummy: 150, dragon: 190 };
@@ -127,6 +127,7 @@ export class Game {
   animT = 0;
   hazards: Hz[] = [];
   eprojs: EProj[] = [];
+  eliteT = 18;
   ft = 0; bossSpawned = false; bossDefeatT = -1; clearedOnce = false; bossEnemy: Enemy | null = null;
   trans: { cards: Card[]; t: number } | null = null;
   endKind: 'dead' | 'return' = 'dead';
@@ -207,7 +208,7 @@ export class Game {
     this.discover('w:' + this.hero.startWeapon);
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
-    this.hazards = []; this.eprojs = []; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
+    this.hazards = []; this.eprojs = []; this.eliteT = 18; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
     this.banner = `1층 · ${themeOf(1).name}`; this.bannerT = 2.2; this.themeT = 1; this.flashT = 0; this.sweepT = 0;
     this.state = 'play';
   }
@@ -287,17 +288,28 @@ export class Game {
     }
   }
 
+  spawnElite() {
+    const def = ENEMIES.find((q) => q.elite && q.fl![0] === ((this.floor - 1) % 9) + 1); if (!def) return;
+    const ang = this.rnd() * Math.PI * 2; const dist = Math.max(this.w, this.h) / this.zoom * 0.55 + 40;
+    const hp = def.hp * (1 + 0.1 * (this.floor - 1) + this.time / 900) * this.cm.eHp;
+    this.enemies.push({ def, elite: true, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: 0, flash: 0, face: 1, kx: 0, ky: 0, dmg: def.dmg * (1 + 0.1 * (this.floor - 1)) * this.cm.eDmg, at: 2 });
+    this.banner = `정예 출현 · ${def.name}`; this.bannerT = 2; this.shake = Math.max(this.shake, 4); sfx('hurt');
+  }
+
   spawn(dt: number) {
+    this.eliteT -= dt;
+    if (this.eliteT <= 0 && !this.bossEnemy && this.ft >= 12 && this.ft < FLOOR_SEC - 12 && !this.enemies.some((q) => q.elite)) { this.eliteT = 38; this.spawnElite(); }
     let target = Math.min(230, (10 + this.time * 0.32 + (this.floor - 1) * 7) * this.cm.eCnt);
     if (this.bossEnemy) target = Math.min(target, 14);
     if (this.enemies.length >= target) return;
     this.spawnAcc += dt * (3 + this.floor * 0.6);
     while (this.spawnAcc >= 1 && this.enemies.length < target) {
       this.spawnAcc -= 1;
-      const pool = ENEMIES.filter((e) => e.from <= this.floor);
+      const pool = ENEMIES.filter((e) => !e.elite && (e.fl ? e.fl.includes(this.floor) : e.from <= this.floor));
       const tot = pool.reduce((a, e) => a + e.weight, 0);
       let r = this.rnd() * tot; let def = pool[0];
       for (const e of pool) { r -= e.weight; if (r <= 0) { def = e; break; } }
+      if (def.ai === 'ranged' && this.enemies.filter((q) => q.def.ai === 'ranged' && !q.elite).length >= 2 + Math.floor(this.floor / 3)) def = pool.find((q) => !q.ai) || pool[0];
       const ang = this.rnd() * Math.PI * 2;
       const dist = Math.max(this.w, this.h) / this.zoom * 0.6 + 40;
       const hpMul = 1 + 0.28 * (this.floor - 1) + this.time / 260;
@@ -324,6 +336,24 @@ export class Game {
       if (e.slowT && e.slowT > 0) e.slowT -= dt;
       const spm = e.slowT && e.slowT > 0 ? 0.5 : 1;
       let vx = dx / d * e.def.speed * spm * this.cm.eSpd, vy = dy / d * e.def.speed * spm * this.cm.eSpd;
+      if (e.def.ai) {
+        e.at = (e.at ?? 1 + this.rnd() * 2) - dt;
+        const el = e.elite ? 1 : 0;
+        if (e.def.ai === 'ranged') {
+          if (d < 190) { vx = -dx / d * e.def.speed * 0.8; vy = -dy / d * e.def.speed * 0.8; } else if (d < 300) { vx *= 0.15; vy *= 0.15; }
+          if (e.at <= 0 && d < 520) {
+            e.at = el ? 2.8 : 3.4 + this.rnd() * 0.8; const base = Math.atan2(dy, dx); const n = el ? (e.def.id === 'eye' ? 3 : 2) : 1;
+            for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.3; this.eprojs.push({ x: e.x, y: e.y - 16, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 8, dmg: e.dmg * 0.55, life: 3.2, kind: e.def.id === 'mage_frost' || e.def.id === 'mage' ? 'orb' : 'fire' }); }
+          }
+        } else if (e.def.ai === 'charge') {
+          if (e.st === 1) { vx = 0; vy = 0; if (e.at <= 0) { e.st = 2; e.at = 0.5; } }
+          else if (e.st === 2) { vx = e.dx! * e.def.speed * 3.4; vy = e.dy! * e.def.speed * 3.4; if (e.at <= 0) { e.st = 0; e.at = el ? 2.2 : 3 + this.rnd() * 1.2; } }
+          else if (e.at <= 0 && d < 380) { e.st = 1; e.at = 0.6; e.dx = dx / d; e.dy = dy / d; }
+        } else if (e.def.ai === 'tank') {
+          e.kx *= 0.4; e.ky *= 0.4;
+          if (el && e.at <= 0 && d < 420) { e.at = 3.6; this.newHz({ kind: 'circle', x: this.px, y: this.py, r: 80, warn: 0.9, dmg: e.dmg }); }
+        }
+      }
       // 겹침 밀어내기
       const cx = Math.floor(e.x / cell), cy = Math.floor(e.y / cell);
       for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) {
@@ -518,7 +548,7 @@ export class Game {
   }
 
   spawnAround(x: number, y: number, n: number) {
-    const pool = ENEMIES.filter((q) => q.from <= Math.min(this.floor, 5));
+    const pool = ENEMIES.filter((q) => !q.elite && !q.fl && q.from <= Math.min(this.floor, 5));
     for (let i = 0; i < n; i++) {
       const def = pool[Math.floor(this.rnd() * pool.length)]; const a = (i / n) * Math.PI * 2;
       const hp = def.hp * (1 + 0.28 * (this.floor - 1)) * this.cm.eHp;
@@ -757,7 +787,7 @@ export class Game {
   }
 
   kill(e: Enemy) {
-    this.discover('e:' + e.def.id);
+    this.discover(eKey(e.def));
     if (this.relics.has('r_kill') && ++this.killAcc >= 8) { this.killAcc = 0; this.hp = Math.min(this.maxHp, this.hp + 2); }
     this.kills++;
     if (e.boss) {
@@ -771,6 +801,13 @@ export class Game {
       return;
     }
     this.corpses.push({ id: e.def.id, x: e.x, y: e.y, t: 0, face: e.face, scale: e.def.scale });
+    if (e.elite) {
+      this.fxs.push({ name: 'explosion', x: e.x, y: e.y - 16, t: 0, scale: 2.2 }); this.shake = Math.max(this.shake, 6);
+      for (let i = 0; i < 3; i++) this.gems.push({ x: e.x + (i - 1) * 20, y: e.y + 6, v: e.def.xp / 3, mag: false });
+      for (let i = 0; i < 6; i++) this.coins.push({ x: e.x + Math.cos(i) * 34, y: e.y + Math.sin(i) * 26, v: Math.max(2, Math.round((2 + this.floor * 0.8) * this.mods.greed)), mag: false });
+      this.banner = `${e.def.name} 처치`; this.bannerT = 1.6; sfx('clear');
+      const ei = this.enemies.indexOf(e); if (ei >= 0) this.enemies.splice(ei, 1); this.corpses.push({ id: e.def.id, x: e.x, y: e.y, t: 0, face: e.face, scale: e.def.scale }); return;
+    }
     this.gems.push({ x: e.x, y: e.y, v: e.def.xp, mag: false });
     if (this.rnd() < 0.14) this.coins.push({ x: e.x + 8, y: e.y + 4, v: Math.max(1, Math.round((1 + this.floor * 0.6) * this.mods.greed)), mag: false });
     const i = this.enemies.indexOf(e); if (i >= 0) this.enemies.splice(i, 1);
@@ -1093,10 +1130,13 @@ export class Game {
     const s = creatureSheets[e.def.id + '_' + e.def.anim];
     const f = this.frame(s, e.t, s.ms || 100);
     const c = this.ctx; c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(e.x, e.y, e.def.r, e.def.r * 0.4, 0, 0, Math.PI * 2); c.fill();
+    if (e.elite) { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(255,200,60,${0.55 + 0.25 * Math.sin(this.animT * 6)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(e.x, e.y, e.def.r * 1.5, e.def.r * 0.6, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+    if (e.st === 1) { c.save(); c.strokeStyle = 'rgba(255,60,60,0.7)'; c.lineWidth = 10; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + e.dx! * 190, e.y + e.dy! * 190); c.stroke(); c.restore(); }
     this.drawSprite(s, f, e.x, e.y, e.def.scale, e.face < 0, s.fw / 2, s.fh * 0.86, 1, e.flash > 0);
     this.drawStatus(e);
-    if (e.hp < e.maxhp) {
-      const w = 26; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(e.x - w / 2, e.y + 4, w, 3);
+    if (e.elite) { c.font = `bold 12px ${FONT}`; c.textAlign = 'center'; c.strokeStyle = '#000'; c.lineWidth = 3; c.fillStyle = '#ffd24a'; const ty = e.y - e.def.scale * 56 - 6; c.strokeText(e.def.name!, e.x, ty); c.fillText(e.def.name!, e.x, ty); }
+    if (e.hp < e.maxhp || e.elite) {
+      const w = e.elite ? 44 : 26; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(e.x - w / 2, e.y + 4, w, 3);
       c.fillStyle = '#ff5a5a'; c.fillRect(e.x - w / 2, e.y + 4, w * Math.max(0, e.hp / e.maxhp), 3);
     }
   }

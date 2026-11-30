@@ -70,6 +70,11 @@ export interface EnemyDef {
   xp: number;
   from: number; // 이 층부터 등장
   weight: number;
+  key?: string; // 도감 키(에셋 id와 다를 때)
+  name?: string; // 한글 이름
+  fl?: number[]; // 이 층들에서만 등장(테마 몬스터)
+  ai?: 'ranged' | 'charge' | 'tank';
+  elite?: boolean;
 }
 
 export const ENEMIES: EnemyDef[] = [
@@ -82,7 +87,35 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'mushroom_red', anim: 'hop', hp: 36, speed: 55, dmg: 10, r: 14, scale: 1.2, xp: 3, from: 3, weight: 5 },
   { id: 'orc', anim: 'walk', hp: 70, speed: 64, dmg: 14, r: 18, scale: 1.35, xp: 4, from: 4, weight: 5 },
   { id: 'ghost', anim: 'idle', hp: 40, speed: 88, dmg: 11, r: 14, scale: 1.2, xp: 3, from: 5, weight: 4 },
+  // 층 테마 몬스터 (fl: 등장 층)
+  { id: 'mage_frost', name: '서리 마법사', anim: 'walk', ai: 'ranged', hp: 26, speed: 58, dmg: 9, r: 13, scale: 1.15, xp: 3, from: 99, fl: [2, 3], weight: 6 },
+  { id: 'slime_blue', name: '푸른 슬라임', anim: 'hop', hp: 28, speed: 58, dmg: 7, r: 13, scale: 1.15, xp: 2, from: 99, fl: [2, 3], weight: 6 },
+  { id: 'slime_red', name: '붉은 슬라임', anim: 'hop', hp: 30, speed: 66, dmg: 9, r: 13, scale: 1.15, xp: 2, from: 99, fl: [3, 4], weight: 6 },
+  { id: 'hobgoblin', name: '홉고블린', anim: 'walk', ai: 'charge', hp: 40, speed: 72, dmg: 11, r: 15, scale: 1.25, xp: 3, from: 99, fl: [3, 4, 5], weight: 5 },
+  { id: 'mushroom_blue', name: '푸른 버섯', anim: 'hop', hp: 40, speed: 52, dmg: 10, r: 14, scale: 1.2, xp: 3, from: 99, fl: [4, 5], weight: 5 },
+  { id: 'scorpion', name: '전갈', anim: 'walk', ai: 'charge', hp: 34, speed: 92, dmg: 10, r: 14, scale: 1.2, xp: 3, from: 99, fl: [4, 5, 6], weight: 5 },
+  { id: 'slime_purple', name: '독 슬라임', anim: 'hop', hp: 36, speed: 60, dmg: 10, r: 14, scale: 1.2, xp: 3, from: 99, fl: [5, 6], weight: 6 },
+  { id: 'mushroom_purple', name: '독포자 버섯', anim: 'hop', ai: 'ranged', hp: 38, speed: 46, dmg: 11, r: 14, scale: 1.2, xp: 4, from: 99, fl: [5, 6], weight: 4 },
+  { id: 'eye', name: '저주의 눈', anim: 'idle', ai: 'ranged', hp: 36, speed: 66, dmg: 11, r: 13, scale: 1.2, xp: 4, from: 99, fl: [6, 7, 8], weight: 5 },
+  { id: 'dark_knight', name: '어둠의 기사', anim: 'walk', ai: 'tank', hp: 90, speed: 56, dmg: 15, r: 17, scale: 1.35, xp: 5, from: 99, fl: [6, 7, 8, 9], weight: 4 },
+  { id: 'scorpion_red', name: '붉은 전갈', anim: 'walk', ai: 'charge', hp: 46, speed: 100, dmg: 13, r: 14, scale: 1.25, xp: 4, from: 99, fl: [7, 8], weight: 5 },
+  { id: 'golem_magma', name: '용암 골렘', anim: 'walk', ai: 'tank', hp: 130, speed: 42, dmg: 18, r: 20, scale: 1.5, xp: 6, from: 99, fl: [7, 8], weight: 3 },
+  { id: 'mage', name: '심연 마법사', anim: 'walk', ai: 'ranged', hp: 44, speed: 58, dmg: 13, r: 13, scale: 1.2, xp: 5, from: 99, fl: [8, 9], weight: 5 },
+  { id: 'golem', name: '석상 골렘', anim: 'walk', ai: 'tank', hp: 150, speed: 44, dmg: 20, r: 20, scale: 1.5, xp: 6, from: 99, fl: [9], weight: 3 },
+  { id: 'mimic', name: '미믹', anim: 'hop', ai: 'charge', hp: 60, speed: 66, dmg: 15, r: 15, scale: 1.2, xp: 6, from: 99, fl: [9], weight: 4 },
+  // 정예 몬스터 (층마다 1종, 주기적으로 등장)
+  { id: 'hobgoblin', key: 'el_hobgoblin', name: '정예 홉고블린', elite: true, anim: 'walk', ai: 'charge', hp: 260, speed: 70, dmg: 14, r: 18, scale: 1.7, xp: 14, from: 1, fl: [1], weight: 0 },
+  { id: 'mage_frost', key: 'el_mage_frost', name: '서리 대마법사', elite: true, anim: 'walk', ai: 'ranged', hp: 240, speed: 56, dmg: 12, r: 16, scale: 1.7, xp: 14, from: 2, fl: [2], weight: 0 },
+  { id: 'orc_chieftain', key: 'el_orc_chieftain', name: '피의 족장', elite: true, anim: 'walk', ai: 'charge', hp: 380, speed: 66, dmg: 18, r: 20, scale: 1.7, xp: 18, from: 3, fl: [3], weight: 0 },
+  { id: 'scorpion', key: 'el_scorpion', name: '거대 전갈', elite: true, anim: 'walk', ai: 'charge', hp: 340, speed: 88, dmg: 16, r: 19, scale: 1.8, xp: 18, from: 4, fl: [4], weight: 0 },
+  { id: 'mushroom_purple', key: 'el_mushroom_purple', name: '독포자 군주', elite: true, anim: 'hop', ai: 'ranged', hp: 360, speed: 44, dmg: 15, r: 19, scale: 1.8, xp: 20, from: 5, fl: [5], weight: 0 },
+  { id: 'dark_knight', key: 'el_dark_knight', name: '저주받은 기사', elite: true, anim: 'walk', ai: 'tank', hp: 560, speed: 54, dmg: 22, r: 21, scale: 1.7, xp: 24, from: 6, fl: [6], weight: 0 },
+  { id: 'golem_magma', key: 'el_golem_magma', name: '용암 거신', elite: true, anim: 'walk', ai: 'tank', hp: 760, speed: 40, dmg: 26, r: 25, scale: 1.9, xp: 28, from: 7, fl: [7], weight: 0 },
+  { id: 'eye', key: 'el_eye', name: '심연의 시선', elite: true, anim: 'idle', ai: 'ranged', hp: 520, speed: 62, dmg: 18, r: 18, scale: 1.8, xp: 28, from: 8, fl: [8], weight: 0 },
+  { id: 'mimic', key: 'el_mimic', name: '탐욕의 미믹 군주', elite: true, anim: 'hop', ai: 'charge', hp: 700, speed: 64, dmg: 24, r: 20, scale: 1.7, xp: 32, from: 9, fl: [9], weight: 0 },
 ];
+
+export const eKey = (e: EnemyDef) => 'e:' + (e.key || e.id);
 
 export interface Card {
   id: string;
@@ -226,7 +259,8 @@ export const CODEX_SETS: CxSet[] = [
   { id: 'm', name: '변이', keys: Object.keys(MUTS).map((k) => 'm:' + k), tiers: [{ fx: { xp: 0.02 }, desc: '경험치 +2%' }, { fx: { xp: 0.03 }, desc: '경험치 +3% 추가 (총 +5%)' }] },
   { id: 'r', name: '유물', keys: RELICS.map((r) => 'r:' + r.id), tiers: [{ fx: { gold: 0.03 }, desc: '골드 획득 +3%' }, { fx: { gold: 0.04 }, desc: '골드 획득 +4% 추가 (총 +7%)' }] },
   { id: 'c', name: '저주', keys: CURSES.map((c) => 'c:' + c.id), tiers: [{ fx: { taken: 0.02 }, desc: '받는 피해 -2%' }, { fx: { taken: 0.03 }, desc: '받는 피해 -3% 추가 (총 -5%)' }] },
-  { id: 'e', name: '몬스터', keys: ENEMIES.map((e) => 'e:' + e.id), tiers: [{ fx: { hp: 0.03 }, desc: '최대 체력 +3%' }, { fx: { hp: 0.04 }, desc: '최대 체력 +4% 추가 (총 +7%)' }] },
+  { id: 'e', name: '몬스터', keys: ENEMIES.filter((e) => !e.elite).map(eKey), tiers: [{ fx: { hp: 0.03 }, desc: '최대 체력 +3%' }, { fx: { hp: 0.04 }, desc: '최대 체력 +4% 추가 (총 +7%)' }] },
+  { id: 'el', name: '정예', keys: ENEMIES.filter((e) => e.elite).map(eKey), tiers: [{ fx: { might: 0.01 }, desc: '피해 +1%' }, { fx: { might: 0.02 }, desc: '피해 +2% 추가 (총 +3%)' }] },
   { id: 'v', name: '진화', keys: Object.keys(EVOS).map((k) => 'v:' + k), tiers: [{ fx: { gold: 0.02 }, desc: '골드 획득 +2%' }, { fx: { gold: 0.03 }, desc: '골드 획득 +3% 추가 (총 +5%)' }] },
   { id: 'b', name: '보스', keys: BOSSES.map((b) => 'e:' + b.id), tiers: [{ fx: { speed: 0.01, magnet: 0.05 }, desc: '이동속도 +1%, 흡수 범위 +5%' }, { fx: { speed: 0.02, magnet: 0.05 }, desc: '이동속도 +2%, 흡수 범위 +5% 추가 (총 +3%, +10%)' }] },
 ];

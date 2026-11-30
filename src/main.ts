@@ -1,5 +1,5 @@
 import { loadAssets, heroSheets } from './assets';
-import { EVOS, CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
+import { eKey, EVOS, CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
 import { loadSave, writeSave } from './save';
 import { Game } from './game';
 import { applyVol, bgm, sfx, unlock, vol } from './audio';
@@ -94,7 +94,8 @@ function buildCodex() {
     sec('진화', Object.values(EVOS).map((e) => ({ k: 'v:' + e.weapon, name: e.name, desc: `${WEAPONS[e.weapon].name} Lv5+ & ${RELICS.find((r) => r.id === e.relic)!.name}: ${e.desc}` }))) +
     sec('유물', RELICS.map((r) => ({ k: 'r:' + r.id, name: r.name, desc: r.desc }))) +
     sec('저주', CURSES.map((c) => ({ k: 'c:' + c.id, name: c.name, desc: `+ ${c.up} / - ${c.down}` }))) +
-    sec('몬스터', ENEMIES.map((e) => ({ k: 'e:' + e.id, name: ENEMY_KO[e.id] || e.id, desc: `체력 ${e.hp}` }))) +
+    sec('몬스터', ENEMIES.filter((e) => !e.elite).map((e) => ({ k: eKey(e), name: e.name || ENEMY_KO[e.id] || e.id, desc: `체력 ${e.hp}${e.fl ? ' · ' + e.fl.join('/') + '층' : ''}${e.ai === 'ranged' ? ' · 원거리' : e.ai === 'charge' ? ' · 돌진' : e.ai === 'tank' ? ' · 단단함' : ''}` }))) +
+    sec('정예', ENEMIES.filter((e) => e.elite).map((e) => ({ k: eKey(e), name: e.name || e.id, desc: `${e.fl![0]}층 정예 · 체력 ${e.hp}${e.ai === 'ranged' ? ' · 원거리' : e.ai === 'charge' ? ' · 돌진' : ' · 강타'}` }))) +
     sec('보스', BOSSES.map((b) => ({ k: 'e:' + b.id, name: b.name || b.id, desc: '' }))) +
     `<button class="btn" id="back">돌아가기</button>`;
   (document.getElementById('back') as HTMLElement).onclick = buildMenu;
