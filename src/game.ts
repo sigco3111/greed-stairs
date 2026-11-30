@@ -969,6 +969,7 @@ export class Game {
         c.drawImage(img, tx * ts, ty * ts, ts, ts);
       }
       c.globalCompositeOperation = 'multiply'; c.fillStyle = th.tint; c.fillRect(x0 * ts, y0 * ts, (x1 - x0 + 1) * ts, (y1 - y0 + 1) * ts); c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = alpha * (ti === 6 || ti === 8 ? 0.4 : 0.5);
       for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) c.drawImage(shapeTile(ti, (((tx * 3 + ty * 7) % 4) + 4) % 4), tx * ts, ty * ts, ts, ts);
       c.globalAlpha = 1;
     };
