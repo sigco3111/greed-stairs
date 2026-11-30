@@ -141,6 +141,7 @@ export class Game {
   keys = new Set<string>();
   joy: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   auto = false; // 봇(검증용)
+  sx = 0; sy = 0; faceT = 0; botGem: Gem | null = null; // 이동 위임: 조향 평활화/방향 전환 지연/목표 고정
   seed = 1;
 
   onLevelUp?: (cards: Card[]) => void;
@@ -265,9 +266,14 @@ export class Game {
 
     // 이동
     let dx = 0, dy = 0;
-    if (this.auto || this.autoMove) {
+    if (this.auto) {
       [dx, dy] = this.botMove();
+    } else if (this.autoMove) {
+      // 이동 위임: 매 프레임 바뀌는 목표 방향을 그대로 쓰면 좌우로 떨려서, 조향을 부드럽게 따라가게 함
+      const [tx, ty] = this.botMove(); const k = 1 - Math.exp(-dt / 0.2);
+      this.sx += (tx - this.sx) * k; this.sy += (ty - this.sy) * k; dx = this.sx; dy = this.sy;
     } else {
+      this.sx = this.sy = 0;
       if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
       if (this.keys.has('s') || this.keys.has('arrowdown')) dy += 1;
       if (this.keys.has('a') || this.keys.has('arrowleft')) dx -= 1;
@@ -284,7 +290,10 @@ export class Game {
     const sp = this.hero.speed * this.mods.speed * this.cm.pspd * (this.relics.has('r_boots') ? 1.1 : 1) * (this.skillT > 0 && this.skillKind === 'gale' ? 1.4 : 1);
     if (m > 0.3) { this.ldx = dx / (Math.hypot(dx, dy) || 1); this.ldy = dy / (Math.hypot(dx, dy) || 1); }
     this.px += dx * sp * dt; this.py += dy * sp * dt;
-    if (Math.abs(dx) > 0.1) this.face = dx > 0 ? 1 : -1;
+    if (this.autoMove && !this.auto) { // 이동 위임: 방향 전환은 일정 시간 유지될 때만 (좌우 깜빡임 방지)
+      const want = dx > 0 ? 1 : -1;
+      if (Math.abs(dx) > 0.3 && want !== this.face) { this.faceT += dt; if (this.faceT > 0.25) { this.face = want; this.faceT = 0; } } else this.faceT = Math.max(0, this.faceT - dt * 2);
+    } else if (Math.abs(dx) > 0.1) this.face = dx > 0 ? 1 : -1;
     this.invul = Math.max(0, this.invul - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.atkT = Math.max(0, this.atkT - dt);
@@ -1012,6 +1021,11 @@ export class Game {
     }
     let best: Gem | null = null, bd = 1e9;
     for (const g of this.gems) { const d = Math.hypot(g.x - this.px, g.y - this.py); if (d < bd) { bd = d; best = g; } }
+    if (this.autoMove && !this.auto) { // 목표 젬 고정: 더 가까운 젬이 생겨도 현재 목표가 40 이내 차이면 유지
+      const cur = this.botGem && this.gems.includes(this.botGem) ? this.botGem : null;
+      if (cur) { const cd = Math.hypot(cur.x - this.px, cur.y - this.py); if (cd < 300 && cd <= bd + 40) { best = cur; bd = cd; } }
+      this.botGem = best;
+    }
     if (best && bd < 300) { ax += (best.x - this.px) / bd * 0.5; ay += (best.y - this.py) / bd * 0.5; }
     const ne = this.nearest(260); if (ne && Math.hypot(ax, ay) < 0.3) { const d = Math.hypot(ne.x - this.px, ne.y - this.py) || 1; if (d > 90) { ax += (ne.x - this.px) / d * 0.6; ay += (ne.y - this.py) / d * 0.6; } }
     // 같은 자리 맴돌기 방지용 접선 성분
