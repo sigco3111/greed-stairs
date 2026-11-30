@@ -2,6 +2,7 @@ export interface Sheet {
   img: HTMLImageElement;
   fw: number;
   fh: number;
+  ax?: number; ay?: number; fps?: number;
   n: number;
   ms?: number;
 }
@@ -57,6 +58,10 @@ export async function loadAssets(heroIds: string[], enemyIds: string[], onProgre
   for (const n of ['worm_fireball', 'ew3_proj']) track(loadImg(`bosses/${n}.png`).then((img) => { fxSheets[n] = { img, fw: n === 'worm_fireball' ? 46 : 50, fh: img.height, n: Math.round(img.width / (n === 'worm_fireball' ? 46 : 50)) }; }));
   for (const f of ['hit_spark', 'level_up', 'explosion', 'fireball', 'heal', 'slash', 'lightning', 'frost_shard', 'poison_cloud', 'smoke', 'sparkle', 'teleport', 'magic_circle', 'dust_puff', 'shield_bubble']) {
     track(loadImg(`fx/${f}_play.png`).then((img) => { fxSheets[f] = { img, fw: img.height, fh: img.height, n: Math.round(img.width / img.height) }; }));
+  }
+  // pixelfx(MIT) impacts: 프레임 크기가 제각각이라 가로 스트립 + 앵커(충격 중심)·fps를 직접 지정
+  for (const [f, fw, fh, n, ax, ay] of [['pfx_hit_spark', 136, 80, 16, 48, 44], ['pfx_blunt_hit', 128, 88, 28, 64, 50], ['pfx_crit_hit', 216, 136, 28, 88, 80]] as [string, number, number, number, number, number][]) {
+    track(loadImg(`fx/${f}.png`).then((img) => { fxSheets[f] = { img, fw, fh, n, ax, ay, fps: 30 }; }));
   }
   for (const [si, set] of ['stone', 'moss'].entries()) {
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {

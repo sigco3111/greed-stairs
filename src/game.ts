@@ -82,7 +82,7 @@ interface Proj { x: number; y: number; vx: number; vy: number; dmg: number; pier
 interface Gem { x: number; y: number; v: number; mag: boolean; }
 interface Coin { x: number; y: number; v: number; mag: boolean; }
 interface Slash { evo?: boolean; x: number; y: number; ang: number; arc: number; r: number; t: number; dur: number; }
-interface Fx { name: string; x: number; y: number; t: number; scale: number; }
+interface Fx { name: string; x: number; y: number; t: number; scale: number; flip?: boolean; }
 interface Corpse { id: string; x: number; y: number; t: number; face: number; scale: number; }
 interface Dmg { x: number; y: number; v: number; t: number; crit?: boolean; }
 interface Wpn { evo?: boolean; id: WeaponId; lv: number; t: number; alt: number; mut?: MutId; ang?: number; hitcd?: Map<Enemy, number>; }
@@ -235,7 +235,7 @@ export class Game {
     for (const d of this.dmgs) d.t += dt;
     this.dmgs = this.dmgs.filter((d) => d.t < 0.7);
     for (const f of this.fxs) f.t += dt;
-    this.fxs = this.fxs.filter((f) => f.t < (fxSheets[f.name].n * 0.05));
+    this.fxs = this.fxs.filter((f) => f.t < (fxSheets[f.name].n / (fxSheets[f.name].fps || 20)));
     for (const s of this.slashes) s.t += dt;
     for (const r of this.rings) r.t += dt;
     this.rings = this.rings.filter((r) => r.t < r.dur);
@@ -808,7 +808,11 @@ export class Game {
     e.hp -= d; e.flash = 0.1; if (!e.boss) { e.kx += kx; e.ky += ky; }
     sfx(e.hp <= 0 ? 'kill' : 'hit');
     this.dmgs.push({ x: e.x, y: e.y - 30, v: d, t: 0, crit });
-    this.fxs.push({ name: 'hit_spark', x: e.x, y: e.y - 8, t: 0, scale: 1.2 });
+    // 타격 이펙트(pixelfx impacts): 일반=hit-spark(밀려나는 방향으로 튐), 치명타=crit-hit+약한 흔들림, 처치=blunt-hit 먼지 폭발
+    const hx = e.x, hy = e.y - 8;
+    if (crit) { this.fxs.push({ name: 'pfx_crit_hit', x: hx, y: hy, t: 0, scale: 0.9 }); this.shake = Math.max(this.shake, 2.5); }
+    else this.fxs.push({ name: 'pfx_hit_spark', x: hx, y: hy, t: 0, scale: 0.95, flip: kx < 0 });
+    if (e.hp <= 0 && !e.boss) this.fxs.push({ name: 'pfx_blunt_hit', x: hx, y: hy + 6, t: 0, scale: 0.85 });
     if (mut && e.hp > 0) this.applyMut(e, mut, d, src!);
     if (e.hp <= 0) this.kill(e);
   }
@@ -1062,7 +1066,7 @@ export class Game {
     for (const p of this.eprojs) this.drawEProj(p);
     for (const s of this.slashes) this.drawSlash(s);
     this.drawExtras();
-    for (const f of this.fxs) { const sh = fxSheets[f.name]; const fr = Math.min(sh.n - 1, Math.floor(f.t / 0.05)); this.drawSprite(sh, fr, f.x, f.y, f.scale, false, sh.fw / 2, sh.fh / 2); }
+    for (const f of this.fxs) { const sh = fxSheets[f.name]; const fr = Math.min(sh.n - 1, Math.floor(f.t * (sh.fps || 20))); this.drawSprite(sh, fr, f.x, f.y, f.scale, !!f.flip, sh.ax ?? sh.fw / 2, sh.ay ?? sh.fh / 2); }
     // 피해 숫자
     c.textAlign = 'center';
     for (const d of this.dmgs) {
