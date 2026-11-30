@@ -112,7 +112,7 @@ export class Game {
   coins: Coin[] = [];
   slashes: Slash[] = [];
   perm: Record<string, number> = {}; cdx: Record<string, number> = {};
-  diff = 'normal'; rules: string[] = []; autoMove = false; onDiscover?: (key: string) => void;
+  diff = 'normal'; rules: string[] = []; autoMove = false; onDiscover?: (key: string) => void; onSkill?: (heroId: string) => void;
   discover(k: string) { this.onDiscover?.(k); }
   rings: Ring[] = [];
   relics = new Set<string>(); curses: string[] = []; killAcc = 0; revived = false;
@@ -128,7 +128,7 @@ export class Game {
   hazards: Hz[] = [];
   eprojs: EProj[] = [];
   eliteT = 18;
-  skillCd = 6; skillT = 0; skillKind = ''; skillQ: { t: number; x: number; y: number; r: number; dmg: number; fx: string }[] = []; skillFlash = 0; ldx = 1; ldy = 0;
+  skillCdMax = 14; skillCd = 6; skillT = 0; skillKind = ''; skillQ: { t: number; x: number; y: number; r: number; dmg: number; fx: string }[] = []; skillFlash = 0; ldx = 1; ldy = 0;
   ft = 0; bossSpawned = false; bossDefeatT = -1; clearedOnce = false; bossEnemy: Enemy | null = null;
   trans: { cards: Card[]; t: number } | null = null;
   endKind: 'dead' | 'return' = 'dead';
@@ -396,7 +396,7 @@ export class Game {
   castSkill() {
     if (this.state !== 'play' || this.skillCd > 0) return false;
     const id = this.hero.id; const kit = HERO_KIT[id]; if (!kit) return false;
-    const S = this.skillDmg(); this.skillCd = kit.cd; this.skillFlash = 0.35; sfx('boss');
+    const S = this.skillDmg(); this.skillCdMax = kit.cd * (1 - (this.cdx.skillcd || 0)); this.skillCd = this.skillCdMax; this.onSkill?.(id); this.skillFlash = 0.35; sfx('boss');
     const ring = (r: number, col: string) => this.rings.push({ x: this.px, y: this.py - 10, r, t: 0, dur: 0.5, col });
     if (id === 'hero_knight') {
       ring(170, '#ffe08a'); this.fxs.push({ name: 'slash', x: this.px, y: this.py - 20, t: 0, scale: 4 }); this.shake = 6;
@@ -446,7 +446,7 @@ export class Game {
     c.save(); c.textAlign = 'center';
     c.fillStyle = ready ? 'rgba(255,210,74,0.28)' : 'rgba(0,0,0,0.5)'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
     c.lineWidth = 4; c.strokeStyle = ready ? '#ffd24a' : 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.stroke();
-    if (!ready) { c.strokeStyle = '#6ee7ff'; c.beginPath(); c.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + (1 - this.skillCd / kit.cd) * Math.PI * 2); c.stroke(); }
+    if (!ready) { c.strokeStyle = '#6ee7ff'; c.beginPath(); c.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + (1 - this.skillCd / this.skillCdMax) * Math.PI * 2); c.stroke(); }
     if (active) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r + 5, 0, Math.PI * 2); c.stroke(); }
     c.font = `bold 13px ${FONT}`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3;
     const t1 = kit.skill.length > 4 ? kit.skill.slice(0, 3) : kit.skill; const txt = ready ? t1 : String(Math.ceil(this.skillCd));

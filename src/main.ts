@@ -13,6 +13,7 @@ const trans = document.getElementById('trans')!;
 const game = new Game(canvas);
 (window as any).__g = game;
 const save = loadSave(); game.perm = save.up; game.cdx = cxFx(save.codex);
+game.onSkill = (id) => { const n = (save.skills[id] = (save.skills[id] || 0) + 1); let ch = n % 5 === 0; if (n >= 25 && !save.codex['h:' + id]) { save.codex['h:' + id] = 1; ch = true; } if (n >= 100 && !save.codex['hh:' + id]) { save.codex['hh:' + id] = 1; ch = true; } if (ch) writeSave(save); };
 game.onDiscover = (k) => { if (k && !save.codex[k]) { save.codex[k] = 1; writeSave(save); } };
 function syncOpts() { game.diff = save.opts.diff; game.rules = save.opts.rules.slice(); game.autoMove = save.opts.autoMove; }
 syncOpts();
@@ -87,11 +88,12 @@ function buildCredits() {
 
 function buildCodex() {
   const bon = (title: string) => { const st = cxStatus(save.codex).find((x) => x.set.name === title)!; return `<div class="bonus">${st.tiers.map((t) => `<div class="${t.on ? 'on' : ''}">${t.on ? '적용 중' : '미달성'} · ${t.need}개 발견: ${t.desc}</div>`).join('')}</div>`; };
-  const sec = (title: string, items: { k: string; name: string; desc: string }[]) => `<div class="sub">${title} ${items.filter((i) => save.codex[i.k]).length}/${items.length}</div>${bon(title)}<div class="row">${items.map((i) => save.codex[i.k] ? `<div class="cx"><b>${i.name}</b><span>${i.desc}</span></div>` : `<div class="cx off"><b>???</b><span>아직 발견하지 못함</span></div>`).join('')}</div>`;
+  const sec = (title: string, items: { k: string; name: string; desc: string }[]) => `<div class="sub">${title} ${items.filter((i) => save.codex[i.k]).length}/${items.length}</div>${bon(title)}<div class="row">${items.map((i) => save.codex[i.k] ? `<div class="cx"><b>${i.name}</b><span>${i.desc}</span></div>` : (i.k.startsWith('h:') || i.k.startsWith('hh:') ? `<div class="cx off"><b>${i.name}</b><span>${i.desc}</span></div>` : `<div class="cx off"><b>???</b><span>아직 발견하지 못함</span></div>`)).join('')}</div>`;
   menu.innerHTML = `<h1>도감</h1><div class="sub">부문별로 절반, 전부 발견하면 영구 보너스를 받습니다. 새로 발견한 보너스는 다음 도전부터 적용됩니다.</div>` +
     sec('무기', Object.values(WEAPONS).map((w) => ({ k: 'w:' + w.id, name: w.name, desc: w.desc }))) +
     sec('변이', Object.values(MUTS).map((m) => ({ k: 'm:' + m.id, name: m.name, desc: m.desc }))) +
     sec('진화', Object.values(EVOS).map((e) => ({ k: 'v:' + e.weapon, name: e.name, desc: `${WEAPONS[e.weapon].name} Lv5+ & ${RELICS.find((r) => r.id === e.relic)!.name}: ${e.desc}` }))) +
+    sec('영웅 숙련', HEROES.flatMap((h) => [{ k: 'h:' + h.id, name: `${h.name} 숙련`, desc: `${HERO_KIT[h.id].skill} 25회 사용 (${Math.min(25, save.skills[h.id] || 0)}/25)` }, { k: 'hh:' + h.id, name: `${h.name} 달인`, desc: `${HERO_KIT[h.id].skill} 100회 사용 (${Math.min(100, save.skills[h.id] || 0)}/100)` }])) +
     sec('유물', RELICS.map((r) => ({ k: 'r:' + r.id, name: r.name, desc: r.desc }))) +
     sec('저주', CURSES.map((c) => ({ k: 'c:' + c.id, name: c.name, desc: `+ ${c.up} / - ${c.down}` }))) +
     sec('몬스터', ENEMIES.filter((e) => !e.elite).map((e) => ({ k: eKey(e), name: e.name || ENEMY_KO[e.id] || e.id, desc: `체력 ${e.hp}${e.fl ? ' · ' + e.fl.join('/') + '층' : ''}${e.ai === 'ranged' ? ' · 원거리' : e.ai === 'charge' ? ' · 돌진' : e.ai === 'tank' ? ' · 단단함' : ''}` }))) +

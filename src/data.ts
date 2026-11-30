@@ -252,7 +252,7 @@ export const EVOS: Record<WeaponId, EvoDef> = {
 };
 
 // 도감 달성 보너스: 부문별 50% / 100% 발견 시 영구 소폭 보너스 (누적)
-export type CxFx = { might?: number; xp?: number; gold?: number; taken?: number; hp?: number; speed?: number; magnet?: number };
+export type CxFx = { might?: number; xp?: number; gold?: number; taken?: number; hp?: number; speed?: number; magnet?: number; skillcd?: number };
 export interface CxSet { id: string; name: string; keys: string[]; tiers: { fx: CxFx; desc: string }[]; }
 export const CODEX_SETS: CxSet[] = [
   { id: 'w', name: '무기', keys: Object.keys(WEAPONS).map((k) => 'w:' + k), tiers: [{ fx: { might: 0.02 }, desc: '피해 +2%' }, { fx: { might: 0.03 }, desc: '피해 +3% 추가 (총 +5%)' }] },
@@ -261,6 +261,7 @@ export const CODEX_SETS: CxSet[] = [
   { id: 'c', name: '저주', keys: CURSES.map((c) => 'c:' + c.id), tiers: [{ fx: { taken: 0.02 }, desc: '받는 피해 -2%' }, { fx: { taken: 0.03 }, desc: '받는 피해 -3% 추가 (총 -5%)' }] },
   { id: 'e', name: '몬스터', keys: ENEMIES.filter((e) => !e.elite).map(eKey), tiers: [{ fx: { hp: 0.03 }, desc: '최대 체력 +3%' }, { fx: { hp: 0.04 }, desc: '최대 체력 +4% 추가 (총 +7%)' }] },
   { id: 'el', name: '정예', keys: ENEMIES.filter((e) => e.elite).map(eKey), tiers: [{ fx: { might: 0.01 }, desc: '피해 +1%' }, { fx: { might: 0.02 }, desc: '피해 +2% 추가 (총 +3%)' }] },
+  { id: 'hm', name: '영웅 숙련', keys: HEROES.flatMap((h) => ['h:' + h.id, 'hh:' + h.id]), tiers: [{ fx: { skillcd: 0.03 }, desc: '스킬 재사용 대기 -3%' }, { fx: { skillcd: 0.03 }, desc: '스킬 재사용 대기 -3% 추가 (총 -6%)' }] },
   { id: 'v', name: '진화', keys: Object.keys(EVOS).map((k) => 'v:' + k), tiers: [{ fx: { gold: 0.02 }, desc: '골드 획득 +2%' }, { fx: { gold: 0.03 }, desc: '골드 획득 +3% 추가 (총 +5%)' }] },
   { id: 'b', name: '보스', keys: BOSSES.map((b) => 'e:' + b.id), tiers: [{ fx: { speed: 0.01, magnet: 0.05 }, desc: '이동속도 +1%, 흡수 범위 +5%' }, { fx: { speed: 0.02, magnet: 0.05 }, desc: '이동속도 +2%, 흡수 범위 +5% 추가 (총 +3%, +10%)' }] },
 ];
@@ -269,7 +270,7 @@ export function cxStatus(codex: Record<string, number>) {
   return CODEX_SETS.map((set) => { const have = set.keys.filter((k) => codex[k]).length; return { set, have, total: set.keys.length, tiers: set.tiers.map((t, i) => ({ ...t, need: cxNeed(set, i), on: have >= cxNeed(set, i) })) }; });
 }
 export function cxFx(codex: Record<string, number>): Required<CxFx> {
-  const o = { might: 0, xp: 0, gold: 0, taken: 0, hp: 0, speed: 0, magnet: 0 } as Required<CxFx>;
+  const o = { might: 0, xp: 0, gold: 0, taken: 0, hp: 0, speed: 0, magnet: 0, skillcd: 0 } as Required<CxFx>;
   for (const st of cxStatus(codex)) for (const t of st.tiers) if (t.on) for (const k of Object.keys(t.fx) as (keyof CxFx)[]) o[k] += t.fx[k]!;
   return o;
 }
