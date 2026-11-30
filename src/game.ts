@@ -1,6 +1,6 @@
-import { HERO_KIT, eKey, EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { BOSS_LINES, HERO_KIT, eKey, EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
 import { sfx } from './audio';
-import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
+import { bossArt, bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
 const FONT = '"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif';
 export const FLOOR_SEC = 90;
@@ -121,6 +121,7 @@ export class Game {
   fxs: Fx[] = [];
   corpses: Corpse[] = [];
   dmgs: Dmg[] = [];
+  cut: { id: string; kind: 'intro' | 'p2' | 'kill'; line: string; t: number; dur: number; name: string; title: string; slot: number } | null = null; deathFx: { t: number; x: number; y: number; n: number }[] = [];
   introT = 0; introSlot = 1; introX = 0; introY = 0; bannerSub = '';
   themeFrom = 0; themeT = 1; flashT = 0; sweepT = 0;
   time = 0; floor = 1; kills = 0; gold = 0; shake = 0; banner = ''; bannerT = 0; spawnAcc = 0;
@@ -222,7 +223,7 @@ export class Game {
       else if (id === 'medieval_king') this.mods.magnet *= 1.25; }
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
-    this.hazards = []; this.eprojs = []; this.eliteT = 18; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
+    this.hazards = []; this.eprojs = []; this.eliteT = 18; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.cut = null; this.deathFx = []; this.trans = null; this.endKind = 'dead';
     this.banner = `1층 · ${themeOf(1).name}`; this.bannerT = 2.2; this.themeT = 1; this.flashT = 0; this.sweepT = 0;
     this.state = 'play';
   }
@@ -248,6 +249,9 @@ export class Game {
     if (this.flashT > 0) this.flashT -= dt;
     if (this.introT > 0) { this.introT -= dt; if (this.introSlot === 3) this.shake = Math.max(this.shake, 3); }
     if (this.sweepT > 0) this.sweepT -= dt;
+    if (this.cut) { this.cut.t += dt; if (this.cut.t >= this.cut.dur) this.cut = null; }
+    for (const d of this.deathFx) { d.t -= dt; if (d.t <= 0 && d.n > 0) { d.n = -1; const a = Math.random() * 6.28, r = 10 + Math.random() * 34; this.fxs.push({ name: 'explosion', x: d.x + Math.cos(a) * r, y: d.y - 16 + Math.sin(a) * r * 0.6, t: 0, scale: 1.6 + Math.random() * 1.6 }); this.rings.push({ x: d.x, y: d.y, r: 90 + Math.random() * 60, t: 0, dur: 0.5, col: '#ffd24a' }); this.shake = Math.max(this.shake, 5); sfx('hit'); } }
+    this.deathFx = this.deathFx.filter((d) => d.n > 0);
     if (this.state === 'dead') { this.deadT += dt; return; }
     if (this.state !== 'play') return;
 
@@ -529,6 +533,7 @@ export class Game {
     this.enemies.push(e); this.bossEnemy = e; this.bossSpawned = true;
     this.banner = `${bd.name}`; this.bannerT = 3; this.bannerSub = bd.title || ''; this.shake = 8;
     this.introT = bd.slot === 3 ? 2.6 : bd.slot === 2 ? 2.0 : 1.4; this.introSlot = bd.slot; this.introX = e.x; this.introY = e.y; e.boss!.cd = 1.6 + this.introT * 0.6; e.boss!.alpha = bd.slot === 1 ? 1 : 0;
+    this.cut = { id: bd.id, kind: 'intro', line: BOSS_LINES[bd.id]?.intro || '', t: 0, dur: 3.0, name: bd.name, title: bd.title || '', slot: bd.slot };
     this.fxs.push({ name: 'teleport', x: e.x, y: e.y - 20, t: 0, scale: 3 });
     if (bd.slot === 1) { this.fxs.push({ name: 'dust_puff', x: e.x, y: e.y, t: 0, scale: 4 }); this.flashT = 0.35; }
     else if (bd.slot === 2) { this.fxs.push({ name: 'lightning', x: e.x, y: e.y - 30, t: 0, scale: 4 }); this.rings.push({ x: e.x, y: e.y, r: 300, t: 0, dur: 0.9, col: '#ff3a3a' }); this.flashT = 0.5; }
@@ -551,7 +556,7 @@ export class Game {
     if (b.alpha < 1) b.alpha = Math.min(1, b.alpha + dt * (this.introT > 0 ? 1.2 : 4));
     if (!b.p2 && e.hp > 0 && e.hp <= e.maxhp * 0.5) {
       b.p2 = true; { const cand: Pat[] = [bd.p2 as Pat, 'rain', 'barrage', 'cross']; const np = cand.find((x) => x && !b.pats.includes(x)); if (np) b.pats.push(np); } b.pi = b.pats.length - 1; b.cd = Math.min(b.cd, 0.8);
-      this.banner = '2페이즈 돌입'; this.bannerT = 2.4; this.bannerSub = `${bd.name} 각성: 패턴 강화`; this.shake = 10; this.flashT = 0.5; sfx('boss');
+      this.banner = '2페이즈 돌입'; this.bannerT = 2.4; this.bannerSub = `${bd.name} 각성: 패턴 강화`; this.cut = { id: bd.id, kind: 'p2', line: BOSS_LINES[bd.id]?.p2 || '', t: 0, dur: 2.2, name: bd.name, title: '각성', slot: bd.slot }; this.shake = 10; this.flashT = 0.5; sfx('boss');
       this.rings.push({ x: e.x, y: e.y, r: 260, t: 0, dur: 0.7, col: '#ff4a3a' }); this.fxs.push({ name: 'explosion', x: e.x, y: e.y - 20, t: 0, scale: 3 });
     }
     if (b.st === 'move') {
@@ -883,7 +888,10 @@ export class Game {
       this.fxs.push({ name: 'explosion', x: e.x, y: e.y - 20, t: 0, scale: 4 });
       for (let i = 0; i < 3; i++) this.gems.push({ x: e.x + (i - 1) * 24, y: e.y + 10, v: e.def.xp, mag: false });
       for (let i = 0; i < 8; i++) this.coins.push({ x: e.x + Math.cos(i) * 40, y: e.y + Math.sin(i) * 30, v: Math.max(2, Math.round((3 + this.floor) * this.mods.greed)), mag: false });
-      this.banner = `${e.boss.def.name} 처치`; this.bannerT = 2; this.shake = 10;
+      this.banner = `${e.boss.def.name} 처치`; this.bannerT = 2; this.shake = 10; this.flashT = 0.5;
+      this.cut = { id: e.boss.def.id, kind: 'kill', line: BOSS_LINES[e.boss.def.id]?.die || '', t: 0, dur: 1.9, name: e.boss.def.name, title: '처치!', slot: e.boss.def.slot };
+      for (let i = 0; i < 7; i++) this.deathFx.push({ t: 0.15 + i * 0.16, x: e.x, y: e.y, n: 1 });
+      this.rings.push({ x: e.x, y: e.y, r: 380, t: 0, dur: 1.0, col: '#ffe08a' }); this.rings.push({ x: e.x, y: e.y, r: 220, t: 0, dur: 0.7, col: '#ffffff' });
       this.corpses.push({ id: e.def.id, x: e.x, y: e.y, t: 0, face: e.face, scale: e.def.scale });
       const bi = this.enemies.indexOf(e); if (bi >= 0) this.enemies.splice(bi, 1);
       return;
@@ -1128,6 +1136,45 @@ export class Game {
     if (this.flashT > 0) { c.fillStyle = `rgba(255,255,255,${0.35 * (this.flashT / 0.5)})`; c.fillRect(0, 0, this.w, this.h); }
   }
 
+  // 보스 컷인: 등장/각성/처치 때 일러스트 패널이 비스듬히 슬라이드 인. 조작·게임 진행은 멈추지 않는 순수 연출
+  drawCut() {
+    const u = this.cut; if (!u) return; const img = bossArt[u.id]; if (!img) return;
+    const c = this.ctx, w = this.w, h = this.h;
+    const inT = 0.28, outT = 0.35; const kin = Math.min(1, u.t / inT), kout = Math.min(1, (u.dur - u.t) / outT);
+    const ease = (x: number) => 1 - Math.pow(1 - x, 3); const pr = Math.min(ease(kin), ease(Math.max(0, kout))); const a = Math.min(1, pr * 1.6);
+    const small = u.kind === 'p2';
+    const pw = Math.round(w * (small ? 0.5 : 0.64)), ph = Math.round(pw * 1.2);
+    const px = w - pw * pr, py = Math.round(h * 0.1);
+    const slant = 26;
+    c.save(); c.globalAlpha = a;
+    // 뒤 어둠
+    c.fillStyle = u.kind === 'kill' ? 'rgba(20,10,0,0.35)' : 'rgba(10,0,10,0.35)'; c.fillRect(0, py - 10, w, ph + 20);
+    c.beginPath(); c.moveTo(px + slant, py); c.lineTo(w, py); c.lineTo(w, py + ph); c.lineTo(px, py + ph); c.closePath();
+    c.save(); c.clip();
+    const iw = img.width, ih = img.height; const sc = Math.max(pw / iw, ph / ih) * (1.04 + 0.04 * (u.t / u.dur));
+    c.drawImage(img, px + pw / 2 - iw * sc / 2, py + ph / 2 - ih * sc / 2, iw * sc, ih * sc);
+    if (u.kind === 'kill') { c.fillStyle = `rgba(0,0,0,${Math.min(0.62, u.t * 0.5)})`; c.fillRect(px, py, pw, ph); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(px + pw * 0.15, py + ph * 0.1); c.lineTo(px + pw * 0.9, py + ph * 0.92); c.stroke(); }
+    const g = c.createLinearGradient(0, py + ph * 0.55, 0, py + ph); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); c.fillStyle = g; c.fillRect(px, py, pw, ph);
+    c.restore();
+    const edge = u.kind === 'kill' ? '#ffd24a' : u.slot === 3 ? '#ff4a3a' : u.slot === 2 ? '#c05bff' : '#ffb347';
+    c.strokeStyle = edge; c.lineWidth = 3; c.beginPath(); c.moveTo(px + slant, py); c.lineTo(px, py + ph); c.stroke();
+    // 이름
+    c.textAlign = 'right'; c.lineJoin = 'round';
+    let fs = small ? 22 : 28; c.font = `bold ${fs}px ${FONT}`; while (fs > 14 && c.measureText(u.name).width > pw - 24) { fs -= 2; c.font = `bold ${fs}px ${FONT}`; }
+    c.lineWidth = 5; c.strokeStyle = '#000'; c.fillStyle = '#fff'; c.strokeText(u.name, w - 12, py + ph - 30); c.fillText(u.name, w - 12, py + ph - 30);
+    c.font = `bold 13px ${FONT}`; c.fillStyle = u.kind === 'kill' ? '#ffe08a' : '#ffd9a0'; c.lineWidth = 4; c.strokeText(u.title, w - 12, py + ph - 10); c.fillText(u.title, w - 12, py + ph - 10);
+    // 대사
+    if (u.line) {
+      const lw = Math.round(w * (small ? 0.74 : 0.82)); const lx = Math.round((w - lw) / 2); c.font = `bold 14px ${FONT}`;
+      const lines: string[] = []; let cur = ''; for (const ch of u.line) { if (c.measureText(cur + ch).width > lw - 24) { lines.push(cur); cur = ch; } else cur += ch; } if (cur) lines.push(cur);
+      const bh = lines.length * 19 + 16, by = py + ph + 14; const shown = Math.min(u.line.length, Math.floor(Math.max(0, u.t - 0.2) * 40));
+      c.fillStyle = 'rgba(8,4,14,0.82)'; c.fillRect(lx, by, lw, bh); c.strokeStyle = edge; c.lineWidth = 2; c.strokeRect(lx, by, lw, bh);
+      c.textAlign = 'left'; c.fillStyle = '#fff'; let n = 0;
+      lines.forEach((ln, i) => { const part = ln.slice(0, Math.max(0, shown - n)); n += ln.length; c.fillText(part, lx + 12, by + 20 + i * 19); });
+    }
+    c.restore();
+  }
+
   drawGem(x: number, y: number, v: number) {
     const c = this.ctx; const bob = Math.sin(this.animT * 5 + x) * 1.5;
     c.save(); c.translate(x, y - 6 + bob);
@@ -1331,7 +1378,8 @@ export class Game {
     c.textAlign = 'left'; c.font = `bold 11px ${FONT}`; c.fillStyle = '#ddd';
     this.weapons.forEach((wp, i) => c.fillText(`${wp.evo ? EVOS[wp.id].name : WEAPONS[wp.id].name} Lv${wp.lv}${wp.mut ? ' [' + MUTS[wp.mut].name + ']' : ''}`, 10, 54 + i * 14));
     if (this.trans) { c.textAlign = 'left'; c.fillStyle = '#ffe9a8'; c.fillText('층 이동 선택', 10, 54 + this.weapons.length * 14 + 6); }
-    if (this.bannerT > 0) {
+    this.drawCut();
+    if (this.bannerT > 0 && !(this.cut && this.cut.kind !== 'p2')) {
       c.globalAlpha = Math.min(1, this.bannerT); c.textAlign = 'center'; { let fs = 34; c.font = `bold ${fs}px ${FONT}`; while (fs > 16 && c.measureText(this.banner).width > w - 24) { fs -= 2; c.font = `bold ${fs}px ${FONT}`; } } c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 6;
       c.strokeText(this.banner, w / 2, this.h * 0.28); c.fillText(this.banner, w / 2, this.h * 0.28);
       if (this.bannerSub) { c.font = `bold 15px ${FONT}`; c.fillStyle = '#ffd9a0'; c.lineWidth = 4; c.strokeText(this.bannerSub, w / 2, this.h * 0.28 + 28); c.fillText(this.bannerSub, w / 2, this.h * 0.28 + 28); }

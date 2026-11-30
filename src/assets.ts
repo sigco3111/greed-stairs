@@ -21,6 +21,7 @@ function loadImg(path: string): Promise<HTMLImageElement> {
 export const heroSheets: Record<string, Record<string, Sheet>> = {};
 export const creatureSheets: Record<string, Sheet> = {};
 export const fxSheets: Record<string, Sheet> = {};
+export const bossArt: Record<string, HTMLImageElement> = {};
 export const tiles: HTMLImageElement[] = [];
 export const bossSheets: Record<string, Record<string, Sheet> & { bbox?: any }> = {};
 export const bossBBox: Record<string, number[]> = {};
@@ -63,6 +64,7 @@ export async function loadAssets(heroIds: string[], enemyIds: string[], onProgre
   for (const [f, fw, fh, n, ax, ay] of [['pfx_hit_spark', 136, 80, 16, 48, 44], ['pfx_blunt_hit', 128, 88, 28, 64, 50], ['pfx_crit_hit', 216, 136, 28, 88, 80]] as [string, number, number, number, number, number][]) {
     track(loadImg(`fx/${f}.png`).then((img) => { fxSheets[f] = { img, fw, fh, n, ax, ay, fps: 30 }; }));
   }
+  for (const id of ['orc_chieftain', 'mimic_gold', 'eye', 'ew2', 'dark_knight', 'ew3', 'worm', 'mummy', 'golem', 'golem_magma', 'trex', 'dragon']) track(loadImg(`bosses/art_${id}.jpg`).then((img) => { bossArt[id] = img; }));
   for (const [si, set] of ['stone', 'moss'].entries()) {
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
       track(loadImg(`tiles/floor_${set}_r${r}c${c}.png`).then((img) => { tiles[si * 16 + r * 4 + c] = img; }));
