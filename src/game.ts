@@ -1,4 +1,4 @@
-import { BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, PASSIVES, WEAPONS, type BossDef, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
 import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
 const FONT = '"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif';
@@ -43,6 +43,8 @@ export class Game {
   coins: Coin[] = [];
   slashes: Slash[] = [];
   rings: Ring[] = [];
+  relics = new Set<string>(); curses: string[] = []; killAcc = 0; revived = false;
+  cm: CM = { eHp: 1, eSpd: 1, eDmg: 1, eCnt: 1, xp: 1, gold: 1, taken: 1, crit: 0, pspd: 1, cd: 1, might: 1, maxhp: 1, magnet: 1, drain: 0 };
   found = new Set<string>();
   fxs: Fx[] = [];
   corpses: Corpse[] = [];
@@ -117,7 +119,7 @@ export class Game {
     this.level = 1; this.xp = 0; this.xpNeed = this.needFor(1);
     this.weapons = [{ id: this.hero.startWeapon, lv: 1, t: 0.3, alt: 0 }];
     this.mods = { might: 1, haste: 1, magnet: 70, speed: 1, greed: 1 };
-    this.passiveLv = {};
+    this.passiveLv = {}; this.relics = new Set(); this.curses = []; this.killAcc = 0; this.revived = false; this.cm = { eHp: 1, eSpd: 1, eDmg: 1, eCnt: 1, xp: 1, gold: 1, taken: 1, crit: 0, pspd: 1, cd: 1, might: 1, maxhp: 1, magnet: 1, drain: 0 };
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
     this.hazards = []; this.eprojs = []; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
@@ -171,13 +173,14 @@ export class Game {
     const m = Math.hypot(dx, dy);
     this.moving = m > 0.05;
     if (m > 1) { dx /= m; dy /= m; }
-    const sp = this.hero.speed * this.mods.speed;
+    const sp = this.hero.speed * this.mods.speed * this.cm.pspd * (this.relics.has('r_boots') ? 1.1 : 1);
     this.px += dx * sp * dt; this.py += dy * sp * dt;
     if (Math.abs(dx) > 0.1) this.face = dx > 0 ? 1 : -1;
     this.invul = Math.max(0, this.invul - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.atkT = Math.max(0, this.atkT - dt);
 
+    this.updateRelics(dt);
     this.spawn(dt);
     this.updateDots(dt);
     this.updateEnemies(dt);
@@ -185,6 +188,10 @@ export class Game {
     this.updateProjs(dt);
     this.updatePickups(dt);
 
+    if (this.hp <= 0 && this.relics.has('r_revive') && !this.revived) {
+      this.revived = true; this.hp = this.maxHp * 0.4; this.invul = 2; this.fxs.push({ name: 'heal', x: this.px, y: this.py - 10, t: 0, scale: 3 }); this.banner = '불사조의 부활'; this.bannerT = 2;
+      for (const e of this.enemies) { const d = Math.hypot(e.x - this.px, e.y - this.py) || 1; if (d < 200) { e.kx += (e.x - this.px) / d * 500; e.ky += (e.y - this.py) / d * 500; } }
+    }
     if (this.hp <= 0) {
       this.state = 'dead'; this.deadT = 0; this.joy = null; this.endKind = 'dead';
       this.onDead?.();
@@ -192,7 +199,7 @@ export class Game {
   }
 
   spawn(dt: number) {
-    let target = Math.min(230, 10 + this.time * 0.32 + (this.floor - 1) * 7);
+    let target = Math.min(230, (10 + this.time * 0.32 + (this.floor - 1) * 7) * this.cm.eCnt);
     if (this.bossEnemy) target = Math.min(target, 14);
     if (this.enemies.length >= target) return;
     this.spawnAcc += dt * (3 + this.floor * 0.6);
@@ -205,8 +212,8 @@ export class Game {
       const ang = this.rnd() * Math.PI * 2;
       const dist = Math.max(this.w, this.h) / this.zoom * 0.6 + 40;
       const hpMul = 1 + 0.28 * (this.floor - 1) + this.time / 260;
-      const hp = def.hp * hpMul;
-      this.enemies.push({ def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: this.rnd() * 3, flash: 0, face: 1, kx: 0, ky: 0, dmg: def.dmg * (1 + 0.14 * (this.floor - 1)) });
+      const hp = def.hp * hpMul * this.cm.eHp;
+      this.enemies.push({ def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: this.rnd() * 3, flash: 0, face: 1, kx: 0, ky: 0, dmg: def.dmg * (1 + 0.14 * (this.floor - 1)) * this.cm.eDmg });
     }
   }
 
@@ -227,7 +234,7 @@ export class Game {
       }
       if (e.slowT && e.slowT > 0) e.slowT -= dt;
       const spm = e.slowT && e.slowT > 0 ? 0.5 : 1;
-      let vx = dx / d * e.def.speed * spm, vy = dy / d * e.def.speed * spm;
+      let vx = dx / d * e.def.speed * spm * this.cm.eSpd, vy = dy / d * e.def.speed * spm * this.cm.eSpd;
       // 겹침 밀어내기
       const cx = Math.floor(e.x / cell), cy = Math.floor(e.y / cell);
       for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) {
@@ -249,6 +256,7 @@ export class Game {
 
   hurtPlayer(dmg: number) {
     if (this.invul > 0 || this.state !== 'play') return;
+    dmg *= this.cm.taken * (this.relics.has('r_armor') ? 0.85 : 1);
     this.hp -= dmg; this.invul = 0.7; this.hurtT = 0.25; this.shake = 6;
     this.dmgs.push({ x: this.px, y: this.py - 40, v: -Math.round(dmg), t: 0 });
   }
@@ -436,8 +444,8 @@ export class Game {
   wstats(w: Wpn) {
     const d = WEAPONS[w.id];
     return {
-      dmg: d.dmg * (1 + 0.3 * (w.lv - 1)) * this.mods.might,
-      cd: d.cd * Math.pow(0.92, w.lv - 1) * this.mods.haste,
+      dmg: d.dmg * (1 + 0.3 * (w.lv - 1)) * this.mods.might * this.cm.might,
+      cd: d.cd * Math.pow(0.92, w.lv - 1) * this.mods.haste * this.cm.cd,
       range: d.range * (1 + 0.06 * (w.lv - 1)),
       arc: (110 + w.lv * 8) * Math.PI / 180,
       count: 1 + (w.lv >= 4 ? 1 : 0) + (w.lv >= 7 ? 1 : 0),
@@ -553,7 +561,7 @@ export class Game {
     if (e.hp <= 0) return;
     const mut = !noMut && src ? src.mut : undefined;
     if (mut === 'dark') dmg *= 1.3;
-    const crit = this.rnd() < 0.08; const d = Math.round(dmg * (crit ? 2 : 1));
+    const crit = this.rnd() < 0.08 + this.cm.crit + (this.relics.has('r_crit') ? 0.12 : 0); const d = Math.round(dmg * (crit ? 2 : 1));
     e.hp -= d; e.flash = 0.1; if (!e.boss) { e.kx += kx; e.ky += ky; }
     this.dmgs.push({ x: e.x, y: e.y - 30, v: d, t: 0, crit });
     this.fxs.push({ name: 'hit_spark', x: e.x, y: e.y - 8, t: 0, scale: 1.2 });
@@ -579,6 +587,16 @@ export class Game {
       }
     }
   }
+
+  updateRelics(dt: number) {
+    let rg = 0; if (this.relics.has('r_regen')) rg += 0.6; rg -= this.cm.drain;
+    if (rg > 0) this.hp = Math.min(this.maxHp, this.hp + rg * dt); else if (rg < 0) this.hp = Math.max(1, this.hp + rg * dt);
+    if (this.relics.has('r_aura')) {
+      this.auraT = (this.auraT || 0) + dt;
+      if (this.auraT >= 0.4) { this.auraT = 0; for (const e of this.enemies.slice()) if (e.hp > 0 && Math.hypot(e.x - this.px, e.y - this.py) < 70 + e.def.r) { const d = Math.round(5 + this.level * 0.6); e.hp -= d; e.flash = 0.05; if (e.hp <= 0) this.kill(e); } }
+    }
+  }
+  auraT = 0;
 
   updateDots(dt: number) {
     for (const e of this.enemies.slice()) {
@@ -609,6 +627,7 @@ export class Game {
   }
 
   kill(e: Enemy) {
+    if (this.relics.has('r_kill') && ++this.killAcc >= 8) { this.killAcc = 0; this.hp = Math.min(this.maxHp, this.hp + 2); }
     this.kills++;
     if (e.boss) {
       this.hazards = []; this.eprojs = [];
@@ -627,19 +646,19 @@ export class Game {
   }
 
   updatePickups(dt: number) {
-    const mag = this.mods.magnet;
+    const mag = this.mods.magnet * this.cm.magnet * (this.relics.has('r_boots') ? 1.4 : 1);
     for (const g of this.gems) {
       const d = Math.hypot(this.px - g.x, this.py - g.y);
       if (d < mag) g.mag = true;
       if (g.mag) { const s = 420 * dt; g.x += (this.px - g.x) / (d || 1) * Math.min(s, d); g.y += (this.py - g.y) / (d || 1) * Math.min(s, d); }
-      if (d < 16) { this.xp += g.v; g.v = 0; }
+      if (d < 16) { this.xp += g.v * this.cm.xp * (this.relics.has('r_xp') ? 1.25 : 1); g.v = 0; }
     }
     this.gems = this.gems.filter((g) => g.v > 0);
     for (const c of this.coins) {
       const d = Math.hypot(this.px - c.x, this.py - c.y);
       if (d < mag * 0.8) c.mag = true;
       if (c.mag) { const s = 380 * dt; c.x += (this.px - c.x) / (d || 1) * Math.min(s, d); c.y += (this.py - c.y) / (d || 1) * Math.min(s, d); }
-      if (d < 16) { this.gold += c.v; c.v = 0; }
+      if (d < 16) { this.gold += Math.round(c.v * this.cm.gold * (this.relics.has('r_gold') ? 1.3 : 1)); c.v = 0; }
     }
     this.coins = this.coins.filter((c) => c.v > 0);
     if (this.xp >= this.xpNeed) {
@@ -662,6 +681,10 @@ export class Game {
     for (const w of this.weapons) {
       if (w.lv < 8) pool.push({ id: 'up_' + w.id, kind: 'weapon', weapon: w.id, name: `${WEAPONS[w.id].name} Lv${w.lv + 1}`, desc: '피해 +30%, 쿨타임 -8%, 범위 증가' });
     }
+    if (this.level >= 5) {
+      const rp = RELICS.filter((r) => !this.relics.has(r.id)); if (rp.length && this.relics.size < 6 && this.rnd() < 0.3) { const r = rp[Math.floor(this.rnd() * rp.length)]; pool.push({ id: r.id, kind: 'relic', name: '유물: ' + r.name, desc: r.desc }); pool.push({ id: r.id, kind: 'relic', name: '유물: ' + r.name, desc: r.desc }); }
+      const cp = CURSES.filter((c) => !this.curses.includes(c.id)); if (cp.length && this.curses.length < 4 && this.rnd() < 0.3) { const c = cp[Math.floor(this.rnd() * cp.length)]; pool.push({ id: c.id, kind: 'curse', name: '저주: ' + c.name, desc: `+ ${c.up} / - ${c.down}` }); pool.push({ id: c.id, kind: 'curse', name: '저주: ' + c.name, desc: `+ ${c.up} / - ${c.down}` }); }
+    }
     for (const w of this.weapons) if (w.lv >= 3 && !w.mut) {
       const ids = Object.keys(MUTS) as MutId[]; const m = ids[Math.floor(this.rnd() * ids.length)];
       pool.push({ id: 'mut_' + w.id + '_' + m, kind: 'mutation', weapon: w.id, mut: m, name: `변이: ${WEAPONS[w.id].name} + ${MUTS[m].name}`, desc: MUTS[m].desc });
@@ -671,7 +694,8 @@ export class Game {
     }
     for (const p of PASSIVES) if ((this.passiveLv[p.id] || 0) < 5) pool.push({ ...p, name: `${p.name} Lv${(this.passiveLv[p.id] || 0) + 1}` });
     const out: Card[] = [];
-    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(this.rnd() * pool.length), 1)[0]);
+    const nc = this.relics.has('r_luck') ? 4 : 3;
+    while (out.length < nc && pool.length) { const c = pool.splice(Math.floor(this.rnd() * pool.length), 1)[0]; out.push(c); for (let i = pool.length - 1; i >= 0; i--) if (pool[i].id === c.id) pool.splice(i, 1); }
     return out;
   }
 
@@ -685,6 +709,11 @@ export class Game {
 
   applyCard(c: Card) {
     if (c.kind === 'weapon') { this.weapons.find((w) => w.id === c.weapon)!.lv++; }
+    else if (c.kind === 'relic') { this.relics.add(c.id); if (c.id === 'r_luck') { /* 다음 레벨업부터 */ } }
+    else if (c.kind === 'curse') {
+      this.curses.push(c.id); const d = CURSES.find((x) => x.id === c.id)!; const f = d.fx as Record<string, number>; const cm = this.cm as unknown as Record<string, number>;
+      for (const k of Object.keys(f)) { if (k === 'crit' || k === 'drain') cm[k] += f[k]; else cm[k] *= f[k]; if (k === 'maxhp') { this.maxHp = Math.round(this.maxHp * f[k]); this.hp = Math.min(this.hp, this.maxHp); } }
+    }
     else if (c.kind === 'mutation') { this.weapons.find((w) => w.id === c.weapon)!.mut = c.mut; }
     else if (c.kind === 'newweapon') { this.weapons.push({ id: c.weapon!, lv: 1, t: 0.2, alt: 0 }); }
     else {

@@ -28,3 +28,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .trans .card span{font-size:11px}
 .trans .bar{height:4px;background:rgba(255,255,255,.2);width:100%;max-width:720px;border-radius:2px;overflow:hidden}
 .trans .bar i{display:block;height:100%;background:#ffe9a8;transition:width .1s linear}
+
+.card.curse{border-color:#c0394b;background:#2f1c26}.card.curse b{color:#ff8a98}.card.relic{border-color:#e0b04a;background:#2e2a1c}.card.relic b{color:#ffd86a}.card.mutation{border-color:#7be0d0}

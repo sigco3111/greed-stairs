@@ -82,7 +82,7 @@ export const ENEMIES: EnemyDef[] = [
 
 export interface Card {
   id: string;
-  kind: 'weapon' | 'passive' | 'newweapon' | 'mutation';
+  kind: 'weapon' | 'passive' | 'newweapon' | 'mutation' | 'relic' | 'curse';
   name: string;
   desc: string;
   weapon?: WeaponId;
@@ -136,3 +136,35 @@ export const BOSSES: BossDef[] = [
 
 export const BOSS_BASE_HP = { 1: 2400, 2: 6500, 3: 15000 } as const;
 export const BOSS_FLOORS = [3, 6, 9];
+
+// 저주: 장점 + 단점 한 쌍. cm(곱셈 보정) 키에 값을 곱한다.
+export type CM = { eHp: number; eSpd: number; eDmg: number; eCnt: number; xp: number; gold: number; taken: number; crit: number; pspd: number; cd: number; might: number; maxhp: number; magnet: number; drain: number };
+export interface CurseDef { id: string; name: string; up: string; down: string; fx: Partial<CM>; }
+export const CURSES: CurseDef[] = [
+  { id: 'c1', name: '탐욕의 피', up: '경험치 +30%', down: '적 체력 +25%', fx: { xp: 1.3, eHp: 1.25 } },
+  { id: 'c2', name: '질주하는 군단', up: '골드 +30%', down: '적 이동속도 +15%', fx: { gold: 1.3, eSpd: 1.15 } },
+  { id: 'c3', name: '유리 심장', up: '피해 +25%', down: '받는 피해 +30%', fx: { might: 1.25, taken: 1.3 } },
+  { id: 'c4', name: '무거운 갑옷', up: '받는 피해 -25%', down: '이동속도 -12%', fx: { taken: 0.75, pspd: 0.88 } },
+  { id: 'c5', name: '끝없는 행렬', up: '경험치 +25%', down: '적 수 +30%', fx: { xp: 1.25, eCnt: 1.3 } },
+  { id: 'c6', name: '날 선 증오', up: '치명타 +10%', down: '적 공격력 +25%', fx: { crit: 0.1, eDmg: 1.25 } },
+  { id: 'c7', name: '피의 계약', up: '공격 쿨타임 -15%', down: '최대 체력 -20%', fx: { cd: 0.85, maxhp: 0.8 } },
+  { id: 'c8', name: '느린 손', up: '피해 +30%', down: '공격 쿨타임 +15%', fx: { might: 1.3, cd: 1.15 } },
+  { id: 'c9', name: '고갈', up: '골드 +50%', down: '초당 체력 -0.4', fx: { gold: 1.5, drain: 0.4 } },
+  { id: 'c10', name: '짙은 안개', up: '경험치 +35%', down: '자석 범위 -30%', fx: { xp: 1.35, magnet: 0.7 } },
+  { id: 'c11', name: '도박꾼의 손', up: '경험치·골드 +25%', down: '적 체력 +15%, 속도 +10%', fx: { xp: 1.25, gold: 1.25, eHp: 1.15, eSpd: 1.1 } },
+  { id: 'c12', name: '약한 몸', up: '치명타 +18%, 이동 +10%', down: '최대 체력 -30%', fx: { crit: 0.18, pspd: 1.1, maxhp: 0.7 } },
+];
+
+export interface RelicDef { id: string; name: string; desc: string; }
+export const RELICS: RelicDef[] = [
+  { id: 'r_regen', name: '생명의 씨앗', desc: '초당 체력 0.6 회복' },
+  { id: 'r_xp', name: '현자의 눈', desc: '경험치 +25%' },
+  { id: 'r_crit', name: '독수리 깃털', desc: '치명타 확률 +12%' },
+  { id: 'r_armor', name: '강철 방패', desc: '받는 피해 -15%' },
+  { id: 'r_kill', name: '흡혈귀의 송곳니', desc: '8킬마다 체력 2 회복' },
+  { id: 'r_gold', name: '황금 두꺼비', desc: '골드 +30%' },
+  { id: 'r_luck', name: '네잎 클로버', desc: '레벨업 카드 4장 제시' },
+  { id: 'r_revive', name: '불사조 깃털', desc: '죽으면 1회 체력 40%로 부활' },
+  { id: 'r_aura', name: '가시 오라', desc: '몸 주위 적에게 지속 피해' },
+  { id: 'r_boots', name: '바람의 장화', desc: '이동속도 +10%, 자석 범위 +40%' },
+];

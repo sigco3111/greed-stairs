@@ -41,7 +41,7 @@ game.onLevelUp = (cards) => {
   lvl.classList.add('clear');
   const row = lvl.querySelector('.row')!;
   cards.forEach((c, i) => {
-    const b = document.createElement('button'); b.className = 'card';
+    const b = document.createElement('button'); b.className = 'card ' + c.kind;
     b.innerHTML = `<span class="k">${i + 1}</span><b>${c.name}</b><span>${c.desc}</span>`;
     b.onclick = () => game.pick(i);
     row.appendChild(b);
