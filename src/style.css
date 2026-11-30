@@ -47,3 +47,8 @@ input[type=range]{width:80%;max-width:360px;accent-color:#b996ee;margin:6px 0 14
 .fac{margin:10px 0 2px;text-align:left;border-bottom:1px solid #4b3f63;padding-bottom:2px}.fac b{font-size:15px;color:#ffd86a}.fac span{font-size:11px;color:#a79bbb;margin-left:8px}
 .card.camp .tag{font-style:normal;font-size:10px;background:#2c6b3f;color:#d6ffe0;border-radius:4px;padding:1px 5px;margin-left:4px}.card.camp .bar{display:block;height:4px;background:#14101c;border-radius:2px;margin-top:3px}.card.camp .bar i{display:block;height:100%;background:#ffd86a;border-radius:2px}
 #menu .camprow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+
+#village{position:fixed;inset:0;background:#1a2a20;z-index:20;touch-action:none}#village.hidden{display:none}#vc{display:block;position:absolute;left:0;top:0}
+#vhud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;pointer-events:none}#vhud .gold{background:rgba(20,16,30,.8);border:2px solid #4b3f63;border-radius:8px;padding:5px 10px;font-size:14px}.vbtn{pointer-events:auto;background:rgba(20,16,30,.85);border:2px solid #4b3f63;border-radius:8px;color:#f0e6d0;font-size:13px;padding:6px 12px;font-family:inherit}
+#vhint{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#e8dfc8;font-size:13px;text-shadow:0 1px 0 #000;pointer-events:none}
+#vpanel{position:absolute;inset:0;background:rgba(10,8,16,.88);display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 14px;box-sizing:border-box;overflow:auto}#vpanel.hidden{display:none}#vpanel h2{margin:0;color:#ffe9a8;font-size:24px}#vpanel .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}

@@ -2,6 +2,7 @@ import { loadAssets, heroSheets } from './assets';
 import { CAMP_GROUPS, START_RELICS, HERO_KIT, eKey, EVOS, CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
 import { loadSave, writeSave } from './save';
 import { Game } from './game';
+import { openVillage, closeVillage, type VillageCtx } from './village';
 import { applyVol, bgm, sfx, unlock, vol } from './audio';
 
 const q = new URLSearchParams(location.search);
@@ -41,33 +42,16 @@ function settle(kind: 'dead' | 'return'): number {
 
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 
-function buildCamp() {
-  const tot = CAMP.reduce((a, c) => a + (save.up[c.id] || 0), 0), totMax = CAMP.reduce((a, c) => a + c.max, 0);
-  const can = CAMP.filter((c) => (save.up[c.id] || 0) < c.max && save.gold >= campCost(c, save.up[c.id] || 0)).length;
-  const cs = cxStatus(save.codex); const cxHave = cs.reduce((a, x) => a + x.have, 0), cxTot = cs.reduce((a, x) => a + x.total, 0);
-  const cxOn = cs.reduce((a, x) => a + x.tiers.filter((t) => t.on).length, 0), cxTiers = cs.reduce((a, x) => a + x.tiers.length, 0);
-  menu.innerHTML = `<h1>캠프</h1><div class="sub gold">보유 골드 ${save.gold}</div>` +
-    `<div class="campsum"><div><b>${tot}/${totMax}</b><span>강화 단계</span></div><div><b class="${can ? 'hl' : ''}">${can}</b><span>지금 살 수 있음</span></div><div><b>${cxHave}/${cxTot}</b><span>도감 발견</span></div><div><b>${cxOn}/${cxTiers}</b><span>도감 보너스</span></div></div>` +
-    CAMP_GROUPS.map((g) => `<div class="fac"><b>${g.name}</b><span>${g.sub}</span></div><div class="row camprow" id="camp_${g.id}"></div>`).join('') +
-    `<button class="btn" id="back">영웅 선택으로</button>`;
-  for (const c of CAMP) {
-    const row = menu.querySelector('#camp_' + c.group)!;
-    const lv = save.up[c.id] || 0; const maxed = lv >= c.max; const cost = campCost(c, lv); const ok = !maxed && save.gold >= cost;
-    const b = document.createElement('button'); b.className = 'card camp' + (ok ? ' can' : '');
-    b.innerHTML = `<b>${c.name} Lv${lv}/${c.max}${ok ? ' <i class="tag">구매 가능</i>' : ''}</b><span>${c.desc(lv)}${maxed ? '' : ' → ' + c.desc(lv + 1)}</span><span class="k">${maxed ? '최대' : cost + ' 골드'}</span><span class="bar"><i style="width:${lv / c.max * 100}%"></i></span>`;
-    b.onclick = () => { if (maxed || save.gold < cost) return; save.gold -= cost; save.up[c.id] = lv + 1; game.perm = save.up; writeSave(save); sfx('pick'); buildCamp(); };
-    row.appendChild(b);
-    if (c.id === 'srelic' && lv) {
-      const rl = RELICS.find((r) => r.id === save.startRelic)!;
-      const sb = document.createElement('button'); sb.className = 'card camp can'; sb.id = 'srsel';
-      sb.innerHTML = `<b>시작 유물: ${rl.name}</b><span>${rl.desc}</span><span class="k">눌러서 바꾸기 (${START_RELICS.indexOf(save.startRelic) + 1}/${START_RELICS.length})</span>`;
-      sb.onclick = () => { save.startRelic = START_RELICS[(START_RELICS.indexOf(save.startRelic) + 1) % START_RELICS.length]; game.startRelic = save.startRelic; writeSave(save); sfx('ui'); buildCamp(); };
-      row.appendChild(sb);
-    }
-  }
-  (document.getElementById('back') as HTMLElement).onclick = buildMenu;
-  show(menu, true);
-}
+let lastHero = HEROES[0].id;
+const vroot = document.createElement('div'); vroot.id = 'village'; vroot.className = 'hidden'; document.body.appendChild(vroot);
+const vctx: VillageCtx = {
+  save, heroId: lastHero, root: vroot, write: () => writeSave(save),
+  applyPerm: () => { game.perm = save.up; game.startRelic = save.startRelic; },
+  sfx: (n) => sfx(n as any), openCodex: () => { closeVillage(vctx); buildCodex(); },
+  onGate: () => { closeVillage(vctx); buildMenu(); }, onChange: () => { if (vroot.classList.contains('hidden')) buildMenu(); },
+};
+function buildCamp() { vctx.heroId = lastHero; show(menu, false); openVillage(vctx); }
+(window as any).__openCamp = buildCamp;
 
 const ENEMY_KO: Record<string, string> = { slime_green: '녹색 슬라임', rat: '쥐', bat: '박쥐', goblin: '고블린', skeleton: '해골', spider: '거미', mushroom_red: '붉은 버섯', orc: '오크', ghost: '유령' };
 
@@ -145,6 +129,7 @@ function buildMenu() {
 }
 
 function begin(id: string) {
+  lastHero = id;
   settled = false;
   show(menu, false); show(dead, false); show(lvl, false); show(trans, false);
   syncOpts(); buildHud(); show(hud, true);
