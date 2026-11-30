@@ -1,5 +1,5 @@
 import { loadAssets, heroSheets } from './assets';
-import { BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
+import { CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
 import { loadSave, writeSave } from './save';
 import { Game } from './game';
 import { applyVol, bgm, sfx, unlock, vol } from './audio';
@@ -12,7 +12,7 @@ const dead = document.getElementById('dead')!;
 const trans = document.getElementById('trans')!;
 const game = new Game(canvas);
 (window as any).__g = game;
-const save = loadSave(); game.perm = save.up;
+const save = loadSave(); game.perm = save.up; game.cdx = cxFx(save.codex);
 game.onDiscover = (k) => { if (k && !save.codex[k]) { save.codex[k] = 1; writeSave(save); } };
 function syncOpts() { game.diff = save.opts.diff; game.rules = save.opts.rules.slice(); game.autoMove = save.opts.autoMove; }
 syncOpts();
@@ -29,7 +29,7 @@ function bestCard(cards: { kind: string }[]): number {
   const rank: Record<string, number> = { mutation: 6, weapon: 5, newweapon: 4, relic: 4, passive: 3, curse: 0 };
   let bi = 0, bs = -1; cards.forEach((c, i) => { const sc = (rank[c.kind] ?? 1) + game.rnd() * 0.5; if (sc > bs) { bs = sc; bi = i; } }); return bi;
 }
-(window as any).__save = save;
+(window as any).__save = save; (window as any).__cx = CODEX_SETS;
 let settled = false;
 function settle(kind: 'dead' | 'return'): number {
   if (settled) return 0; settled = true;
@@ -86,8 +86,9 @@ function buildCredits() {
 }
 
 function buildCodex() {
-  const sec = (title: string, items: { k: string; name: string; desc: string }[]) => `<div class="sub">${title} ${items.filter((i) => save.codex[i.k]).length}/${items.length}</div><div class="row">${items.map((i) => save.codex[i.k] ? `<div class="cx"><b>${i.name}</b><span>${i.desc}</span></div>` : `<div class="cx off"><b>???</b><span>아직 발견하지 못함</span></div>`).join('')}</div>`;
-  menu.innerHTML = `<h1>도감</h1>` +
+  const bon = (title: string) => { const st = cxStatus(save.codex).find((x) => x.set.name === title)!; return `<div class="bonus">${st.tiers.map((t) => `<div class="${t.on ? 'on' : ''}">${t.on ? '적용 중' : '미달성'} · ${t.need}개 발견: ${t.desc}</div>`).join('')}</div>`; };
+  const sec = (title: string, items: { k: string; name: string; desc: string }[]) => `<div class="sub">${title} ${items.filter((i) => save.codex[i.k]).length}/${items.length}</div>${bon(title)}<div class="row">${items.map((i) => save.codex[i.k] ? `<div class="cx"><b>${i.name}</b><span>${i.desc}</span></div>` : `<div class="cx off"><b>???</b><span>아직 발견하지 못함</span></div>`).join('')}</div>`;
+  menu.innerHTML = `<h1>도감</h1><div class="sub">부문별로 절반, 전부 발견하면 영구 보너스를 받습니다. 새로 발견한 보너스는 다음 도전부터 적용됩니다.</div>` +
     sec('무기', Object.values(WEAPONS).map((w) => ({ k: 'w:' + w.id, name: w.name, desc: w.desc }))) +
     sec('변이', Object.values(MUTS).map((m) => ({ k: 'm:' + m.id, name: m.name, desc: m.desc }))) +
     sec('유물', RELICS.map((r) => ({ k: 'r:' + r.id, name: r.name, desc: r.desc }))) +
@@ -129,7 +130,7 @@ function begin(id: string) {
   settled = false;
   show(menu, false); show(dead, false); show(lvl, false); show(trans, false);
   syncOpts(); buildHud(); show(hud, true);
-  unlock(); bgm(true); game.start(id);
+  game.cdx = cxFx(save.codex); unlock(); bgm(true); game.start(id);
   const fl = Number(q.get('floor') || 0); if (fl > 1) game.jumpTo(fl);
 }
 

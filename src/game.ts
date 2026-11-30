@@ -56,7 +56,7 @@ export class Game {
   gems: Gem[] = [];
   coins: Coin[] = [];
   slashes: Slash[] = [];
-  perm: Record<string, number> = {};
+  perm: Record<string, number> = {}; cdx: Record<string, number> = {};
   diff = 'normal'; rules: string[] = []; autoMove = false; onDiscover?: (key: string) => void;
   discover(k: string) { this.onDiscover?.(k); }
   rings: Ring[] = [];
@@ -141,7 +141,8 @@ export class Game {
     { const u = this.perm; const l = (k: string) => u[k] || 0;
       this.maxHp = Math.round(this.maxHp * (1 + 0.08 * l('hp'))); this.hp = this.maxHp;
       this.mods.might *= 1 + 0.04 * l('might'); this.mods.speed *= 1 + 0.02 * l('speed'); this.mods.greed *= 1 + 0.05 * l('greed');
-      this.mods.magnet *= 1 + 0.08 * l('magnet'); this.mods.haste *= 1 - 0.02 * l('haste'); this.cm.xp *= 1 + 0.04 * l('xp'); }
+      this.mods.magnet *= 1 + 0.08 * l('magnet'); this.mods.haste *= 1 - 0.02 * l('haste'); this.cm.xp *= 1 + 0.04 * l('xp'); 
+      const x = this.cdx; this.maxHp = Math.round(this.maxHp * (1 + (x.hp || 0))); this.hp = this.maxHp; this.mods.might *= 1 + (x.might || 0); this.mods.speed *= 1 + (x.speed || 0); this.mods.greed *= 1 + (x.gold || 0); this.mods.magnet *= 1 + (x.magnet || 0); this.cm.xp *= 1 + (x.xp || 0); this.cm.taken *= 1 - (x.taken || 0); }
     { const cm = this.cm as unknown as Record<string, number>;
       const ap = (fx: Record<string, number | undefined>) => { for (const k of Object.keys(fx)) { const v = fx[k]!; if (k === 'crit' || k === 'drain') cm[k] += v; else cm[k] *= v; } };
       ap((DIFFS.find((d) => d.id === this.diff) || DIFFS[0]).fx as Record<string, number>);

@@ -202,3 +202,24 @@ export const RULES: RuleDef[] = [
   { id: 'thorn', name: '가시밭', desc: '받는 피해 +40% / 골드 +30%', fx: { taken: 1.4, gold: 1.3 } },
   { id: 'hunger', name: '굶주림', desc: '초당 체력 -0.5, 경험치 +30% / 골드 +30%', fx: { drain: 0.5, xp: 1.3, gold: 1.3 } },
 ];
+
+// 도감 달성 보너스: 부문별 50% / 100% 발견 시 영구 소폭 보너스 (누적)
+export type CxFx = { might?: number; xp?: number; gold?: number; taken?: number; hp?: number; speed?: number; magnet?: number };
+export interface CxSet { id: string; name: string; keys: string[]; tiers: { fx: CxFx; desc: string }[]; }
+export const CODEX_SETS: CxSet[] = [
+  { id: 'w', name: '무기', keys: Object.keys(WEAPONS).map((k) => 'w:' + k), tiers: [{ fx: { might: 0.02 }, desc: '피해 +2%' }, { fx: { might: 0.03 }, desc: '피해 +3% 추가 (총 +5%)' }] },
+  { id: 'm', name: '변이', keys: Object.keys(MUTS).map((k) => 'm:' + k), tiers: [{ fx: { xp: 0.02 }, desc: '경험치 +2%' }, { fx: { xp: 0.03 }, desc: '경험치 +3% 추가 (총 +5%)' }] },
+  { id: 'r', name: '유물', keys: RELICS.map((r) => 'r:' + r.id), tiers: [{ fx: { gold: 0.03 }, desc: '골드 획득 +3%' }, { fx: { gold: 0.04 }, desc: '골드 획득 +4% 추가 (총 +7%)' }] },
+  { id: 'c', name: '저주', keys: CURSES.map((c) => 'c:' + c.id), tiers: [{ fx: { taken: 0.02 }, desc: '받는 피해 -2%' }, { fx: { taken: 0.03 }, desc: '받는 피해 -3% 추가 (총 -5%)' }] },
+  { id: 'e', name: '몬스터', keys: ENEMIES.map((e) => 'e:' + e.id), tiers: [{ fx: { hp: 0.03 }, desc: '최대 체력 +3%' }, { fx: { hp: 0.04 }, desc: '최대 체력 +4% 추가 (총 +7%)' }] },
+  { id: 'b', name: '보스', keys: BOSSES.map((b) => 'e:' + b.id), tiers: [{ fx: { speed: 0.01, magnet: 0.05 }, desc: '이동속도 +1%, 흡수 범위 +5%' }, { fx: { speed: 0.02, magnet: 0.05 }, desc: '이동속도 +2%, 흡수 범위 +5% 추가 (총 +3%, +10%)' }] },
+];
+export const cxNeed = (set: CxSet, tier: number) => Math.ceil(set.keys.length * (tier === 0 ? 0.5 : 1));
+export function cxStatus(codex: Record<string, number>) {
+  return CODEX_SETS.map((set) => { const have = set.keys.filter((k) => codex[k]).length; return { set, have, total: set.keys.length, tiers: set.tiers.map((t, i) => ({ ...t, need: cxNeed(set, i), on: have >= cxNeed(set, i) })) }; });
+}
+export function cxFx(codex: Record<string, number>): Required<CxFx> {
+  const o = { might: 0, xp: 0, gold: 0, taken: 0, hp: 0, speed: 0, magnet: 0 } as Required<CxFx>;
+  for (const st of cxStatus(codex)) for (const t of st.tiers) if (t.on) for (const k of Object.keys(t.fx) as (keyof CxFx)[]) o[k] += t.fx[k]!;
+  return o;
+}
