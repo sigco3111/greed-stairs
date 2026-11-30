@@ -1,4 +1,4 @@
-import { BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
 import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
 const FONT = '"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif';
@@ -43,6 +43,8 @@ export class Game {
   coins: Coin[] = [];
   slashes: Slash[] = [];
   perm: Record<string, number> = {};
+  diff = 'normal'; rules: string[] = []; autoMove = false; onDiscover?: (key: string) => void;
+  discover(k: string) { this.onDiscover?.(k); }
   rings: Ring[] = [];
   relics = new Set<string>(); curses: string[] = []; killAcc = 0; revived = false;
   cm: CM = { eHp: 1, eSpd: 1, eDmg: 1, eCnt: 1, xp: 1, gold: 1, taken: 1, crit: 0, pspd: 1, cd: 1, might: 1, maxhp: 1, magnet: 1, drain: 0 };
@@ -125,6 +127,12 @@ export class Game {
       this.maxHp = Math.round(this.maxHp * (1 + 0.08 * l('hp'))); this.hp = this.maxHp;
       this.mods.might *= 1 + 0.04 * l('might'); this.mods.speed *= 1 + 0.02 * l('speed'); this.mods.greed *= 1 + 0.05 * l('greed');
       this.mods.magnet *= 1 + 0.08 * l('magnet'); this.mods.haste *= 1 - 0.02 * l('haste'); this.cm.xp *= 1 + 0.04 * l('xp'); }
+    { const cm = this.cm as unknown as Record<string, number>;
+      const ap = (fx: Record<string, number | undefined>) => { for (const k of Object.keys(fx)) { const v = fx[k]!; if (k === 'crit' || k === 'drain') cm[k] += v; else cm[k] *= v; } };
+      ap((DIFFS.find((d) => d.id === this.diff) || DIFFS[0]).fx as Record<string, number>);
+      for (const r of this.rules) { const d = RULES.find((x) => x.id === r); if (d) ap(d.fx as Record<string, number>); }
+      this.maxHp = Math.max(10, Math.round(this.maxHp * this.cm.maxhp)); this.hp = this.maxHp; this.mods.might *= this.cm.might; this.cm.might = 1; this.cm.maxhp = 1; }
+    this.discover('w:' + this.hero.startWeapon);
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
     this.hazards = []; this.eprojs = []; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
@@ -162,7 +170,7 @@ export class Game {
 
     // 이동
     let dx = 0, dy = 0;
-    if (this.auto) {
+    if (this.auto || this.autoMove) {
       [dx, dy] = this.botMove();
     } else {
       if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
@@ -316,10 +324,10 @@ export class Game {
     const pool = BOSSES.filter((b) => b.slot === slot);
     const bd = (forceId && BOSSES.find((b) => b.id === forceId)) || pool[Math.floor(this.rnd() * pool.length)];
     const extra = this.floor > 9 ? 1 + 0.45 * Math.floor((this.floor - 9) / 3) : 1;
-    const hp = BOSS_BASE_HP[slot] * bd.hp * extra;
+    const hp = BOSS_BASE_HP[slot] * bd.hp * extra * this.cm.eHp;
     const ang = this.rnd() * Math.PI * 2; const dist = 340;
     const def: EnemyDef = { id: bd.id, anim: bd.move, hp, speed: bd.speed, dmg: bd.dmg, r: bd.r, scale: bd.scale, xp: 20, from: 1, weight: 0 };
-    const e: Enemy = { def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: 0, flash: 0, face: 1, kx: 0, ky: 0, dmg: bd.dmg * (1 + 0.12 * (this.floor - 1)),
+    const e: Enemy = { def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: 0, flash: 0, face: 1, kx: 0, ky: 0, dmg: bd.dmg * (1 + 0.12 * (this.floor - 1)) * this.cm.eDmg,
       boss: { def: bd, cd: 1.6, st: 'move', stT: 0, pat: null, pi: 0, tx: 0, ty: 0, ang: 0, alpha: 1, atkT: 0, enraged: false } };
     this.enemies.push(e); this.bossEnemy = e; this.bossSpawned = true;
     this.banner = `${bd.name}`; this.bannerT = 2.6; this.shake = 8;
@@ -398,7 +406,7 @@ export class Game {
     const pool = ENEMIES.filter((q) => q.from <= Math.min(this.floor, 5));
     for (let i = 0; i < n; i++) {
       const def = pool[Math.floor(this.rnd() * pool.length)]; const a = (i / n) * Math.PI * 2;
-      const hp = def.hp * (1 + 0.28 * (this.floor - 1));
+      const hp = def.hp * (1 + 0.28 * (this.floor - 1)) * this.cm.eHp;
       this.enemies.push({ def, x: x + Math.cos(a) * 80, y: y + Math.sin(a) * 80, hp, maxhp: hp, t: this.rnd() * 3, flash: 0, face: 1, kx: 0, ky: 0, dmg: def.dmg * (1 + 0.14 * (this.floor - 1)) });
     }
   }
@@ -632,6 +640,7 @@ export class Game {
   }
 
   kill(e: Enemy) {
+    this.discover('e:' + e.def.id);
     if (this.relics.has('r_kill') && ++this.killAcc >= 8) { this.killAcc = 0; this.hp = Math.min(this.maxHp, this.hp + 2); }
     this.kills++;
     if (e.boss) {
@@ -706,6 +715,7 @@ export class Game {
 
   pick(i: number) {
     const c = this.choices[i]; if (!c || this.state !== 'levelup') return;
+    this.discover(c.kind === 'weapon' || c.kind === 'passive' ? '' : c.kind === 'newweapon' ? 'w:' + c.weapon : c.kind === 'mutation' ? 'm:' + c.mut : c.kind === 'relic' ? 'r:' + c.id : 'c:' + c.id);
     this.applyCard(c);
     this.state = 'play';
     this.choices = [];

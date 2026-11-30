@@ -185,3 +185,20 @@ export const CAMP: CampDef[] = [
   { id: 'haste', name: '빠른 손', desc: (l) => `공격 쿨타임 -${l * 2}%`, base: 90, max: 10 },
 ];
 export const campCost = (c: CampDef, lv: number) => Math.round(c.base * (1 + lv * 0.7) * (1 + lv * lv * 0.04));
+
+// 난이도 / 규칙 카드
+export interface DiffDef { id: string; name: string; desc: string; fx: Partial<CM>; }
+export const DIFFS: DiffDef[] = [
+  { id: 'normal', name: '보통', desc: '기본 난이도', fx: {} },
+  { id: 'hard', name: '어려움', desc: '적 체력 +30%, 속도 +7%, 공격 +20% / 골드 +25%', fx: { eHp: 1.3, eSpd: 1.07, eDmg: 1.2, gold: 1.25 } },
+  { id: 'hell', name: '지옥', desc: '적 체력 +80%, 속도 +14%, 공격 +50%, 수 +20% / 골드 +60%', fx: { eHp: 1.8, eSpd: 1.14, eDmg: 1.5, eCnt: 1.2, gold: 1.6 } },
+];
+export interface RuleDef { id: string; name: string; desc: string; fx: Partial<CM>; }
+export const RULES: RuleDef[] = [
+  { id: 'glass', name: '유리 대포', desc: '최대 체력 -50%, 피해 +50% / 골드 +30%', fx: { maxhp: 0.5, might: 1.5, gold: 1.3 } },
+  { id: 'horde', name: '군단 행진', desc: '적 수 +40%, 경험치 +20% / 골드 +20%', fx: { eCnt: 1.4, xp: 1.2, gold: 1.2 } },
+  { id: 'iron', name: '철갑 적', desc: '적 체력 +50% / 골드 +35%', fx: { eHp: 1.5, gold: 1.35 } },
+  { id: 'rush', name: '질주', desc: '적 이동속도 +25% / 골드 +25%', fx: { eSpd: 1.25, gold: 1.25 } },
+  { id: 'thorn', name: '가시밭', desc: '받는 피해 +40% / 골드 +30%', fx: { taken: 1.4, gold: 1.3 } },
+  { id: 'hunger', name: '굶주림', desc: '초당 체력 -0.5, 경험치 +30% / 골드 +30%', fx: { drain: 0.5, xp: 1.3, gold: 1.3 } },
+];
