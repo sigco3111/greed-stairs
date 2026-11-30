@@ -75,6 +75,7 @@ function buildCredits() {
     ['미이라', 'skoam "RPG boss brown mummy", CC0 (OpenGameArt)'],
     ['몬스터, 보스, 바닥 타일', 'Voxel Dungeon Pack, Cole Foster, CC0'],
     ['이펙트', 'pixelfx, Patch / Hugo Duprez, MIT License'],
+    ['마을 배경 이미지', 'AI 이미지 생성 도구로 이 프로젝트용으로 새로 생성 (제3자 저작물 사용 없음, public/assets/village/village_bg.jpg)'],
     ['글꼴', 'Galmuri11, quiple, SIL Open Font License 1.1'],
     ['효과음, 배경음악', '이 게임 코드로 직접 합성 (외부 음원 없음)'],
     ['참고한 게임', 'abyss-stairs (patch.gg), 원작 아이디어만 참고'],
