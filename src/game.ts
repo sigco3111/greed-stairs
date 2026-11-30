@@ -111,7 +111,7 @@ export class Game {
   gems: Gem[] = [];
   coins: Coin[] = [];
   slashes: Slash[] = [];
-  perm: Record<string, number> = {}; cdx: Record<string, number> = {};
+  perm: Record<string, number> = {}; startRelic = 'r_regen'; cdx: Record<string, number> = {};
   diff = 'normal'; rules: string[] = []; autoMove = false; onDiscover?: (key: string) => void; onSkill?: (heroId: string) => void;
   discover(k: string) { this.onDiscover?.(k); }
   rings: Ring[] = [];
@@ -209,6 +209,7 @@ export class Game {
       for (const r of this.rules) { const d = RULES.find((x) => x.id === r); if (d) ap(d.fx as Record<string, number>); }
       this.maxHp = Math.max(10, Math.round(this.maxHp * this.cm.maxhp)); this.hp = this.maxHp; this.mods.might *= this.cm.might; this.cm.might = 1; this.cm.maxhp = 1; }
     this.discover('w:' + this.hero.startWeapon);
+    if (this.perm.srelic) this.relics.add(this.startRelic);
     this.skillCd = 6; this.skillT = 0; this.skillKind = ''; this.skillQ = []; this.skillFlash = 0;
     { const id = this.hero.id;
       if (id === 'hero_knight') this.cm.taken *= 0.93;
@@ -396,7 +397,7 @@ export class Game {
   castSkill() {
     if (this.state !== 'play' || this.skillCd > 0) return false;
     const id = this.hero.id; const kit = HERO_KIT[id]; if (!kit) return false;
-    const S = this.skillDmg(); this.skillCdMax = kit.cd * (1 - (this.cdx.skillcd || 0)); this.skillCd = this.skillCdMax; this.onSkill?.(id); this.skillFlash = 0.35; sfx('boss');
+    const S = this.skillDmg(); this.skillCdMax = kit.cd * (1 - (this.cdx.skillcd || 0)) * (1 - 0.02 * (this.perm.skcd || 0)); this.skillCd = this.skillCdMax; this.onSkill?.(id); this.skillFlash = 0.35; sfx('boss');
     const ring = (r: number, col: string) => this.rings.push({ x: this.px, y: this.py - 10, r, t: 0, dur: 0.5, col });
     if (id === 'hero_knight') {
       ring(170, '#ffe08a'); this.fxs.push({ name: 'slash', x: this.px, y: this.py - 20, t: 0, scale: 4 }); this.shake = 6;
@@ -884,9 +885,10 @@ export class Game {
     }
     this.corpses.push({ id: e.def.id, x: e.x, y: e.y, t: 0, face: e.face, scale: e.def.scale });
     if (e.elite) {
+      const em = 1 + 0.1 * (this.perm.elite || 0);
       this.fxs.push({ name: 'explosion', x: e.x, y: e.y - 16, t: 0, scale: 2.2 }); this.shake = Math.max(this.shake, 6);
-      for (let i = 0; i < 3; i++) this.gems.push({ x: e.x + (i - 1) * 20, y: e.y + 6, v: e.def.xp / 3, mag: false });
-      for (let i = 0; i < 6; i++) this.coins.push({ x: e.x + Math.cos(i) * 34, y: e.y + Math.sin(i) * 26, v: Math.max(2, Math.round((2 + this.floor * 0.8) * this.mods.greed)), mag: false });
+      for (let i = 0; i < 3; i++) this.gems.push({ x: e.x + (i - 1) * 20, y: e.y + 6, v: e.def.xp / 3 * em, mag: false });
+      for (let i = 0; i < 6; i++) this.coins.push({ x: e.x + Math.cos(i) * 34, y: e.y + Math.sin(i) * 26, v: Math.max(2, Math.round((2 + this.floor * 0.8) * this.mods.greed * em)), mag: false });
       this.banner = `${e.def.name} 처치`; this.bannerT = 1.6; sfx('clear');
       const ei = this.enemies.indexOf(e); if (ei >= 0) this.enemies.splice(ei, 1); this.corpses.push({ id: e.def.id, x: e.x, y: e.y, t: 0, face: e.face, scale: e.def.scale }); return;
     }

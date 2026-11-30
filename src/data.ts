@@ -209,16 +209,21 @@ export const RELICS: RelicDef[] = [
 ];
 
 // 캠프 영구 강화
-export interface CampDef { id: string; name: string; desc: (lv: number) => string; base: number; max: number; }
+export interface CampDef { id: string; name: string; desc: (lv: number) => string; base: number; max: number; group: string; }
+export const CAMP_GROUPS: { id: string; name: string; sub: string }[] = [{ id: 'forge', name: '대장간', sub: '전투 능력' }, { id: 'yard', name: '단련장', sub: '생존과 이동' }, { id: 'altar', name: '제단과 시장', sub: '성장과 보상' }];
 export const CAMP: CampDef[] = [
-  { id: 'hp', name: '튼튼한 몸', desc: (l) => `최대 체력 +${l * 8}%`, base: 60, max: 10 },
-  { id: 'might', name: '단련된 팔', desc: (l) => `피해 +${l * 4}%`, base: 80, max: 10 },
-  { id: 'speed', name: '가벼운 걸음', desc: (l) => `이동속도 +${l * 2}%`, base: 60, max: 10 },
-  { id: 'greed', name: '탐욕', desc: (l) => `골드 획득 +${l * 5}%`, base: 50, max: 10 },
-  { id: 'xp', name: '배움', desc: (l) => `경험치 +${l * 4}%`, base: 70, max: 10 },
-  { id: 'magnet', name: '자석', desc: (l) => `흡수 범위 +${l * 8}%`, base: 40, max: 10 },
-  { id: 'haste', name: '빠른 손', desc: (l) => `공격 쿨타임 -${l * 2}%`, base: 90, max: 10 },
+  { id: 'hp', name: '튼튼한 몸', desc: (l) => `최대 체력 +${l * 8}%`, base: 60, max: 10, group: 'yard' },
+  { id: 'might', name: '단련된 팔', desc: (l) => `피해 +${l * 4}%`, base: 80, max: 10, group: 'forge' },
+  { id: 'speed', name: '가벼운 걸음', desc: (l) => `이동속도 +${l * 2}%`, base: 60, max: 10, group: 'yard' },
+  { id: 'greed', name: '탐욕', desc: (l) => `골드 획득 +${l * 5}%`, base: 50, max: 10, group: 'altar' },
+  { id: 'xp', name: '배움', desc: (l) => `경험치 +${l * 4}%`, base: 70, max: 10, group: 'altar' },
+  { id: 'magnet', name: '자석', desc: (l) => `흡수 범위 +${l * 8}%`, base: 40, max: 10, group: 'yard' },
+  { id: 'haste', name: '빠른 손', desc: (l) => `공격 쿨타임 -${l * 2}%`, base: 90, max: 10, group: 'forge' },
+  { id: 'skcd', name: '재정비', desc: (l) => `영웅 스킬 재사용 대기 -${l * 2}%`, base: 120, max: 5, group: 'forge' },
+  { id: 'elite', name: '정예 사냥꾼', desc: (l) => `정예 처치 경험치/골드 +${l * 10}%`, base: 100, max: 5, group: 'altar' },
+  { id: 'srelic', name: '시작 유물', desc: (l) => l ? '판 시작 시 고른 유물 1개 보유(아래 선택)' : '판 시작 시 유물 1개를 가지고 시작', base: 400, max: 1, group: 'altar' },
 ];
+export const START_RELICS = ['r_regen', 'r_xp', 'r_crit', 'r_armor', 'r_kill', 'r_gold', 'r_aura', 'r_boots'];
 export const campCost = (c: CampDef, lv: number) => Math.round(c.base * (1 + lv * 0.7) * (1 + lv * lv * 0.04));
 
 // 난이도 / 규칙 카드

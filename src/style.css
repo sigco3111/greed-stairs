@@ -42,3 +42,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 input[type=range]{width:80%;max-width:360px;accent-color:#b996ee;margin:6px 0 14px}
 .bonus{font-size:11px;color:#9a93a8;margin:2px 0 6px;text-align:center}.bonus .on{color:#ffe08a}
 .card.evolve{border-color:#ffd84a;background:#3a2f12;box-shadow:0 0 14px #ffd84a88}.card.evolve b{color:#ffe36a}
+
+.campsum{display:flex;gap:6px;justify-content:center;margin:6px 0 4px}.campsum div{background:#241d30;border:1px solid #4b3f63;border-radius:6px;padding:4px 8px;display:flex;flex-direction:column;align-items:center;min-width:64px}.campsum b{font-size:15px;color:#ffe9a8}.campsum b.hl{color:#7dffa0}.campsum span{font-size:10px;color:#a79bbb}
+.fac{margin:10px 0 2px;text-align:left;border-bottom:1px solid #4b3f63;padding-bottom:2px}.fac b{font-size:15px;color:#ffd86a}.fac span{font-size:11px;color:#a79bbb;margin-left:8px}
+.card.camp .tag{font-style:normal;font-size:10px;background:#2c6b3f;color:#d6ffe0;border-radius:4px;padding:1px 5px;margin-left:4px}.card.camp .bar{display:block;height:4px;background:#14101c;border-radius:2px;margin-top:3px}.card.camp .bar i{display:block;height:100%;background:#ffd86a;border-radius:2px}
+#menu .camprow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
