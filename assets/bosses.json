@@ -1,0 +1,198 @@
+{
+ "ew2": {
+  "idle": {
+   "file": "bosses/ew2_idle.png",
+   "fw": 250,
+   "fh": 250,
+   "n": 8
+  },
+  "walk": {
+   "file": "bosses/ew2_walk.png",
+   "fw": 250,
+   "fh": 250,
+   "n": 8
+  },
+  "attack": {
+   "file": "bosses/ew2_attack.png",
+   "fw": 250,
+   "fh": 250,
+   "n": 8
+  },
+  "hit": {
+   "file": "bosses/ew2_hit.png",
+   "fw": 250,
+   "fh": 250,
+   "n": 3
+  },
+  "death": {
+   "file": "bosses/ew2_death.png",
+   "fw": 250,
+   "fh": 250,
+   "n": 7
+  },
+  "bbox": [
+   108,
+   72,
+   165,
+   167
+  ]
+ },
+ "ew3": {
+  "idle": {
+   "file": "bosses/ew3_idle.png",
+   "fw": 140,
+   "fh": 140,
+   "n": 10
+  },
+  "walk": {
+   "file": "bosses/ew3_walk.png",
+   "fw": 140,
+   "fh": 140,
+   "n": 8
+  },
+  "attack": {
+   "file": "bosses/ew3_attack.png",
+   "fw": 140,
+   "fh": 140,
+   "n": 13
+  },
+  "hit": {
+   "file": "bosses/ew3_hit.png",
+   "fw": 140,
+   "fh": 140,
+   "n": 3
+  },
+  "death": {
+   "file": "bosses/ew3_death.png",
+   "fw": 140,
+   "fh": 140,
+   "n": 18
+  },
+  "bbox": [
+   57,
+   44,
+   90,
+   97
+  ]
+ },
+ "worm": {
+  "idle": {
+   "file": "bosses/worm_idle.png",
+   "fw": 90,
+   "fh": 90,
+   "n": 9
+  },
+  "walk": {
+   "file": "bosses/worm_walk.png",
+   "fw": 90,
+   "fh": 90,
+   "n": 9
+  },
+  "attack": {
+   "file": "bosses/worm_attack.png",
+   "fw": 90,
+   "fh": 90,
+   "n": 16
+  },
+  "hit": {
+   "file": "bosses/worm_hit.png",
+   "fw": 90,
+   "fh": 90,
+   "n": 3
+  },
+  "death": {
+   "file": "bosses/worm_death.png",
+   "fw": 90,
+   "fh": 90,
+   "n": 8
+  },
+  "bbox": [
+   17,
+   17,
+   68,
+   58
+  ]
+ },
+ "mummy": {
+  "idle": {
+   "file": "bosses/mummy_idle.png",
+   "fw": 320,
+   "fh": 240,
+   "n": 3
+  },
+  "walk": {
+   "file": "bosses/mummy_walk.png",
+   "fw": 320,
+   "fh": 240,
+   "n": 2
+  },
+  "attack": {
+   "file": "bosses/mummy_attack.png",
+   "fw": 320,
+   "fh": 240,
+   "n": 7
+  },
+  "attack2": {
+   "file": "bosses/mummy_attack2.png",
+   "fw": 320,
+   "fh": 240,
+   "n": 7
+  },
+  "hit": {
+   "file": "bosses/mummy_hit.png",
+   "fw": 320,
+   "fh": 240,
+   "n": 1
+  },
+  "death": {
+   "file": "bosses/mummy_death.png",
+   "fw": 320,
+   "fh": 240,
+   "n": 1
+  },
+  "bbox": [
+   123,
+   54,
+   198,
+   129
+  ]
+ },
+ "dragon": {
+  "walk": {
+   "file": "bosses/dragon_walk.png",
+   "fw": 300,
+   "fh": 172,
+   "n": 12
+  },
+  "attack": {
+   "file": "bosses/dragon_attack.png",
+   "fw": 300,
+   "fh": 172,
+   "n": 14
+  },
+  "hit": {
+   "file": "bosses/dragon_hit.png",
+   "fw": 300,
+   "fh": 172,
+   "n": 4
+  },
+  "death": {
+   "file": "bosses/dragon_death.png",
+   "fw": 300,
+   "fh": 172,
+   "n": 14
+  },
+  "idle": {
+   "file": "bosses/dragon_walk.png",
+   "fw": 300,
+   "fh": 172,
+   "n": 12
+  },
+  "bbox": [
+   0,
+   0,
+   300,
+   172
+  ]
+ }
+}
