@@ -1,5 +1,5 @@
 import { loadAssets, heroSheets } from './assets';
-import { eKey, EVOS, CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
+import { HERO_KIT, eKey, EVOS, CODEX_SETS, cxFx, cxStatus, BOSSES, CAMP, campCost, CURSES, DIFFS, ENEMIES, HEROES, MUTS, RELICS, RULES, WEAPONS } from './data';
 import { loadSave, writeSave } from './save';
 import { Game } from './game';
 import { applyVol, bgm, sfx, unlock, vol } from './audio';
@@ -121,7 +121,7 @@ function buildMenu() {
     const s = heroSheets[h.id].idle; const cx = cv.getContext('2d')!; cx.imageSmoothingEnabled = false;
     const sc = 70 / h.body; cx.drawImage(s.img, 0, 0, s.fw, s.fh, 48 - s.fw / 2 * sc, 84 - h.feet * sc, s.fw * sc, s.fh * sc);
     b.appendChild(cv);
-    b.insertAdjacentHTML('beforeend', `<b>${h.name} · ${h.role}</b><span>${h.desc}</span><span class="k">체력 ${h.hp} · 이동 ${h.speed}</span>`);
+    b.insertAdjacentHTML('beforeend', `<b>${h.name} · ${h.role}</b><span>${h.desc}</span><span class="k">체력 ${h.hp} · 이동 ${h.speed}</span><span class="k">패시브: ${HERO_KIT[h.id].passive}</span><span class="k">스킬 · ${HERO_KIT[h.id].skill} (${HERO_KIT[h.id].cd}초): ${HERO_KIT[h.id].skillDesc}</span>`);
     b.onclick = () => begin(h.id);
     row.appendChild(b);
   }

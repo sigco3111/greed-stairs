@@ -55,7 +55,7 @@ export async function loadAssets(heroIds: string[], enemyIds: string[], onProgre
     }
   }
   for (const n of ['worm_fireball', 'ew3_proj']) track(loadImg(`bosses/${n}.png`).then((img) => { fxSheets[n] = { img, fw: n === 'worm_fireball' ? 46 : 50, fh: img.height, n: Math.round(img.width / (n === 'worm_fireball' ? 46 : 50)) }; }));
-  for (const f of ['hit_spark', 'level_up', 'explosion', 'fireball', 'heal', 'slash', 'lightning', 'frost_shard', 'poison_cloud', 'smoke', 'sparkle', 'teleport', 'magic_circle', 'dust_puff']) {
+  for (const f of ['hit_spark', 'level_up', 'explosion', 'fireball', 'heal', 'slash', 'lightning', 'frost_shard', 'poison_cloud', 'smoke', 'sparkle', 'teleport', 'magic_circle', 'dust_puff', 'shield_bubble']) {
     track(loadImg(`fx/${f}_play.png`).then((img) => { fxSheets[f] = { img, fw: img.height, fh: img.height, n: Math.round(img.width / img.height) }; }));
   }
   for (const [si, set] of ['stone', 'moss'].entries()) {

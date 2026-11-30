@@ -273,3 +273,15 @@ export function cxFx(codex: Record<string, number>): Required<CxFx> {
   for (const st of cxStatus(codex)) for (const t of st.tiers) if (t.on) for (const k of Object.keys(t.fx) as (keyof CxFx)[]) o[k] += t.fx[k]!;
   return o;
 }
+
+// 영웅 고유 능력: 패시브 1 + 버튼 스킬 1 (재사용 대기)
+export const HERO_KIT: Record<string, { passive: string; skill: string; skillDesc: string; cd: number }> = {
+  hero_knight: { passive: '받는 피해 -7%', skill: '대회전 베기', skillDesc: '주변 적을 크게 베고 밀어냄', cd: 14 },
+  martial_hero: { passive: '공격 쿨다운 -8%', skill: '질풍', skillDesc: '4초간 이동 +40%, 공격 속도 크게 증가', cd: 16 },
+  huntress: { passive: '경험치 +8%', skill: '화살비', skillDesc: '주변 적 위로 화살 10발이 쏟아짐', cd: 15 },
+  evil_wizard: { passive: '피해 +8%', skill: '차원 이동', skillDesc: '이동 방향으로 순간이동, 출발지에서 폭발, 잠시 무적', cd: 9 },
+  hero_knight2: { passive: '초당 체력 +0.4 회복', skill: '철벽', skillDesc: '4초간 받는 피해 75% 감소, 주변을 밀어냄', cd: 18 },
+  fantasy_warrior: { passive: '골드 +12%', skill: '융단 폭격', skillDesc: '주변에 폭탄 8발을 연달아 투하', cd: 15 },
+  medieval_warrior: { passive: '치명타 확률 +6%', skill: '난사', skillDesc: '3.5초간 공격 속도 2.5배', cd: 16 },
+  medieval_king: { passive: '경험치 흡수 범위 +25%', skill: '왕의 일갈', skillDesc: '넓은 범위 피해 + 강하게 밀어내고 느려지게 함', cd: 16 },
+};

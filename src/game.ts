@@ -1,4 +1,4 @@
-import { eKey, EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
+import { HERO_KIT, eKey, EVOS, BOSSES, BOSS_BASE_HP, ENEMIES, HEROES, MUTS, DIFFS, RULES, CURSES, RELICS, PASSIVES, WEAPONS, type BossDef, type CM, type Card, type EnemyDef, type HeroDef, type MutId, type Pat, type WeaponId } from './data';
 import { sfx } from './audio';
 import { bossBBox, bossSheets, creatureSheets, fxSheets, heroSheets, tiles, type Sheet } from './assets';
 
@@ -128,6 +128,7 @@ export class Game {
   hazards: Hz[] = [];
   eprojs: EProj[] = [];
   eliteT = 18;
+  skillCd = 6; skillT = 0; skillKind = ''; skillQ: { t: number; x: number; y: number; r: number; dmg: number; fx: string }[] = []; skillFlash = 0; ldx = 1; ldy = 0;
   ft = 0; bossSpawned = false; bossDefeatT = -1; clearedOnce = false; bossEnemy: Enemy | null = null;
   trans: { cards: Card[]; t: number } | null = null;
   endKind: 'dead' | 'return' = 'dead';
@@ -172,12 +173,14 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       this.keys.add(k);
+      if ((k === ' ' || k === 'e') && this.state === 'play') { this.castSkill(); e.preventDefault(); }
       if (['1', '2', '3'].includes(k)) { if (this.state === 'levelup') this.pick(Number(k) - 1); else if (this.state === 'play' && this.trans) this.pickTrans(Number(k) - 1); }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     const c = this.canvas;
     c.addEventListener('pointerdown', (e) => {
       if (this.state !== 'play') return;
+      { const b = this.skillBtn(), r = c.getBoundingClientRect(); if (Math.hypot(e.clientX - r.left - b.x, e.clientY - r.top - b.y) < b.r + 14) { this.castSkill(); return; } }
       c.setPointerCapture(e.pointerId);
       this.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
     });
@@ -206,6 +209,15 @@ export class Game {
       for (const r of this.rules) { const d = RULES.find((x) => x.id === r); if (d) ap(d.fx as Record<string, number>); }
       this.maxHp = Math.max(10, Math.round(this.maxHp * this.cm.maxhp)); this.hp = this.maxHp; this.mods.might *= this.cm.might; this.cm.might = 1; this.cm.maxhp = 1; }
     this.discover('w:' + this.hero.startWeapon);
+    this.skillCd = 6; this.skillT = 0; this.skillKind = ''; this.skillQ = []; this.skillFlash = 0;
+    { const id = this.hero.id;
+      if (id === 'hero_knight') this.cm.taken *= 0.93;
+      else if (id === 'martial_hero') this.mods.haste *= 0.92;
+      else if (id === 'huntress') this.cm.xp *= 1.08;
+      else if (id === 'evil_wizard') this.mods.might *= 1.08;
+      else if (id === 'fantasy_warrior') this.mods.greed *= 1.12;
+      else if (id === 'medieval_warrior') this.cm.crit += 0.06;
+      else if (id === 'medieval_king') this.mods.magnet *= 1.25; }
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
     this.hazards = []; this.eprojs = []; this.eliteT = 18; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';
@@ -263,12 +275,14 @@ export class Game {
     const m = Math.hypot(dx, dy);
     this.moving = m > 0.05;
     if (m > 1) { dx /= m; dy /= m; }
-    const sp = this.hero.speed * this.mods.speed * this.cm.pspd * (this.relics.has('r_boots') ? 1.1 : 1);
+    const sp = this.hero.speed * this.mods.speed * this.cm.pspd * (this.relics.has('r_boots') ? 1.1 : 1) * (this.skillT > 0 && this.skillKind === 'gale' ? 1.4 : 1);
+    if (m > 0.3) { this.ldx = dx / (Math.hypot(dx, dy) || 1); this.ldy = dy / (Math.hypot(dx, dy) || 1); }
     this.px += dx * sp * dt; this.py += dy * sp * dt;
     if (Math.abs(dx) > 0.1) this.face = dx > 0 ? 1 : -1;
     this.invul = Math.max(0, this.invul - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.atkT = Math.max(0, this.atkT - dt);
+    this.updateSkill(dt);
 
     this.updateRelics(dt);
     this.spawn(dt);
@@ -298,7 +312,7 @@ export class Game {
 
   spawn(dt: number) {
     this.eliteT -= dt;
-    if (this.eliteT <= 0 && !this.bossEnemy && this.ft >= 12 && this.ft < FLOOR_SEC - 12 && !this.enemies.some((q) => q.elite)) { this.eliteT = 38; this.spawnElite(); }
+    if (this.eliteT <= 0 && !this.bossEnemy && this.ft >= 12 && this.ft < FLOOR_SEC - 12 && !this.enemies.some((q) => q.elite)) { this.eliteT = 50; this.spawnElite(); }
     let target = Math.min(230, (10 + this.time * 0.32 + (this.floor - 1) * 7) * this.cm.eCnt);
     if (this.bossEnemy) target = Math.min(target, 14);
     if (this.enemies.length >= target) return;
@@ -343,7 +357,7 @@ export class Game {
           if (d < 190) { vx = -dx / d * e.def.speed * 0.8; vy = -dy / d * e.def.speed * 0.8; } else if (d < 300) { vx *= 0.15; vy *= 0.15; }
           if (e.at <= 0 && d < 520) {
             e.at = el ? 2.8 : 3.4 + this.rnd() * 0.8; const base = Math.atan2(dy, dx); const n = el ? (e.def.id === 'eye' ? 3 : 2) : 1;
-            for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.3; this.eprojs.push({ x: e.x, y: e.y - 16, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 8, dmg: e.dmg * 0.55, life: 3.2, kind: e.def.id === 'mage_frost' || e.def.id === 'mage' ? 'orb' : 'fire' }); }
+            for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.3; this.eprojs.push({ x: e.x, y: e.y - 16, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 8, dmg: e.dmg * (el ? 0.45 : 0.55), life: 3.2, kind: e.def.id === 'mage_frost' || e.def.id === 'mage' ? 'orb' : 'fire' }); }
           }
         } else if (e.def.ai === 'charge') {
           if (e.st === 1) { vx = 0; vy = 0; if (e.at <= 0) { e.st = 2; e.at = 0.5; } }
@@ -373,11 +387,79 @@ export class Game {
     this.updateHazards(dt);
   }
 
+
+  // ---------- 영웅 스킬 ----------
+  skillBtn() { return { x: this.w - 50, y: this.h - 118, r: 36 }; }
+  skillDmg() { return (20 + this.level * 1.6) * this.mods.might * this.cm.might; }
+  inRange(x: number, y: number, r: number, fn: (e: Enemy) => void) { for (const e of this.enemies.slice()) if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) < r + e.def.r) fn(e); }
+  pushEnemy(e: Enemy, k: number) { if (e.def.ai === "ranged") k *= 0.2; const dx = e.x - this.px, dy = e.y - this.py, d = Math.hypot(dx, dy) || 1; return [dx / d * k, dy / d * k]; }
+  castSkill() {
+    if (this.state !== 'play' || this.skillCd > 0) return false;
+    const id = this.hero.id; const kit = HERO_KIT[id]; if (!kit) return false;
+    const S = this.skillDmg(); this.skillCd = kit.cd; this.skillFlash = 0.35; sfx('boss');
+    const ring = (r: number, col: string) => this.rings.push({ x: this.px, y: this.py - 10, r, t: 0, dur: 0.5, col });
+    if (id === 'hero_knight') {
+      ring(170, '#ffe08a'); this.fxs.push({ name: 'slash', x: this.px, y: this.py - 20, t: 0, scale: 4 }); this.shake = 6;
+      this.inRange(this.px, this.py, 170, (e) => { const [kx, ky] = this.pushEnemy(e, 260); this.hit(e, S * 1.8, kx, ky); });
+    } else if (id === 'martial_hero') { this.skillKind = 'gale'; this.skillT = 4; this.invul = Math.max(this.invul, 0.6); ring(90, '#9be7ff'); this.fxs.push({ name: 'dust_puff', x: this.px, y: this.py, t: 0, scale: 2.4 }); }
+    else if (id === 'medieval_warrior') { this.skillKind = 'rapid'; this.skillT = 3.5; ring(90, '#ffd24a'); this.fxs.push({ name: 'sparkle', x: this.px, y: this.py - 20, t: 0, scale: 2.4 }); }
+    else if (id === 'hero_knight2') {
+      this.skillKind = 'guard'; this.skillT = 4; ring(140, '#8ec5ff'); this.fxs.push({ name: 'shield_bubble', x: this.px, y: this.py - 20, t: 0, scale: 3 });
+      this.inRange(this.px, this.py, 140, (e) => { const [kx, ky] = this.pushEnemy(e, 320); this.hit(e, S * 0.8, kx, ky); });
+    } else if (id === 'medieval_king') {
+      ring(300, '#ffcf5a'); this.fxs.push({ name: 'magic_circle', x: this.px, y: this.py - 10, t: 0, scale: 5 }); this.shake = 9;
+      this.inRange(this.px, this.py, 300, (e) => { const [kx, ky] = this.pushEnemy(e, 560); this.hit(e, S * 1.4, kx, ky); if (!e.boss) e.slowT = 2.5; });
+    } else if (id === 'evil_wizard') {
+      const ox = this.px, oy = this.py; this.fxs.push({ name: 'teleport', x: ox, y: oy - 20, t: 0, scale: 2.6 });
+      this.inRange(ox, oy, 120, (e) => { const [kx, ky] = this.pushEnemy(e, 200); this.hit(e, S * 1.8, kx, ky); });
+      this.px += this.ldx * 230; this.py += this.ldy * 230; this.invul = Math.max(this.invul, 1.2);
+      this.fxs.push({ name: 'teleport', x: this.px, y: this.py - 20, t: 0, scale: 2.6 }); ring(110, '#c79bff');
+    } else if (id === 'huntress') {
+      for (let i = 0; i < 10; i++) { const a = this.rnd() * Math.PI * 2, d = 40 + this.rnd() * 260; const tg = this.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - this.px, e.y - this.py) < 340); const e = tg.length ? tg[Math.floor(this.rnd() * tg.length)] : null; this.skillQ.push({ t: 0.1 + i * 0.1, x: e ? e.x : this.px + Math.cos(a) * d, y: e ? e.y : this.py + Math.sin(a) * d, r: 56, dmg: S * 1.3, fx: 'arrow' }); }
+      ring(60, '#9dffb0');
+    } else if (id === 'fantasy_warrior') {
+      for (let i = 0; i < 8; i++) { const a = this.rnd() * Math.PI * 2, d = 50 + this.rnd() * 220; this.skillQ.push({ t: 0.15 + i * 0.12, x: this.px + Math.cos(a) * d, y: this.py + Math.sin(a) * d, r: 78, dmg: S * 1.6, fx: 'explosion' }); }
+      ring(60, '#ffb36b');
+    }
+    return true;
+  }
+  updateSkill(dt: number) {
+    this.skillCd = Math.max(0, this.skillCd - dt); this.skillFlash = Math.max(0, this.skillFlash - dt);
+    if (this.skillT > 0) { this.skillT -= dt; if (this.skillT <= 0) this.skillKind = ''; }
+    for (const q of this.skillQ) {
+      q.t -= dt; if (q.t > 0) continue;
+      this.fxs.push({ name: q.fx === 'arrow' ? 'explosion' : q.fx, x: q.x, y: q.y - 10, t: 0, scale: q.r / 36 });
+      this.inRange(q.x, q.y, q.r, (e) => { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy) || 1; this.hit(e, q.dmg, dx / d * 120, dy / d * 120); });
+      q.dmg = -1;
+    }
+    this.skillQ = this.skillQ.filter((q) => q.dmg >= 0);
+    // 위임: 이동 위임이 켜져 있으면 스킬도 알아서 사용
+    if ((this.auto || this.autoMove) && this.skillCd <= 0) {
+      let n = 0, big = false; for (const e of this.enemies) { const d = Math.hypot(e.x - this.px, e.y - this.py); if (d < 200) { n++; if (e.boss || e.elite) big = true; } }
+      if (n >= 7 || (big && n >= 1)) this.castSkill();
+    }
+  }
+
+  drawSkillBtn() {
+    const c = this.ctx; const b = this.skillBtn(); const kit = HERO_KIT[this.hero.id]; if (!kit) return;
+    const ready = this.skillCd <= 0, active = this.skillT > 0;
+    c.save(); c.textAlign = 'center';
+    c.fillStyle = ready ? 'rgba(255,210,74,0.28)' : 'rgba(0,0,0,0.5)'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
+    c.lineWidth = 4; c.strokeStyle = ready ? '#ffd24a' : 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.stroke();
+    if (!ready) { c.strokeStyle = '#6ee7ff'; c.beginPath(); c.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + (1 - this.skillCd / kit.cd) * Math.PI * 2); c.stroke(); }
+    if (active) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r + 5, 0, Math.PI * 2); c.stroke(); }
+    c.font = `bold 13px ${FONT}`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3;
+    const t1 = kit.skill.length > 4 ? kit.skill.slice(0, 3) : kit.skill; const txt = ready ? t1 : String(Math.ceil(this.skillCd));
+    c.strokeText(txt, b.x, b.y + 5); c.fillText(txt, b.x, b.y + 5);
+    c.font = `10px ${FONT}`; c.fillStyle = '#ddd'; c.strokeText(ready ? '스킬 (Space)' : kit.skill, b.x, b.y + b.r + 14); c.fillText(ready ? '스킬 (Space)' : kit.skill, b.x, b.y + b.r + 14);
+    c.restore();
+  }
+
   hurtPlayer(dmg: number) {
     if (this.invul > 0 || this.state !== 'play') return;
     sfx('hurt');
     sfx('hurt');
-    dmg *= this.cm.taken * (this.relics.has('r_armor') ? 0.85 : 1);
+    dmg *= this.cm.taken * (this.relics.has('r_armor') ? 0.85 : 1) * (this.skillT > 0 && this.skillKind === 'guard' ? 0.25 : 1);
     this.hp -= dmg; this.invul = 0.7; this.hurtT = 0.25; this.shake = 6;
     this.dmgs.push({ x: this.px, y: this.py - 40, v: -Math.round(dmg), t: 0 });
   }
@@ -615,7 +697,7 @@ export class Game {
   updateWeapons(dt: number) {
     for (const w of this.weapons) {
       if (w.id === 'orbit') { this.updateOrbit(w, dt); continue; }
-      w.t -= dt;
+      w.t -= dt * (this.skillT > 0 ? (this.skillKind === 'gale' ? 1 / 0.6 : this.skillKind === 'rapid' ? 2.5 : 1) : 1);
       if (w.t > 0) continue;
       const s = this.wstats(w);
       const def = WEAPONS[w.id];
@@ -749,7 +831,7 @@ export class Game {
   }
 
   updateRelics(dt: number) {
-    let rg = 0; if (this.relics.has('r_regen')) rg += 0.6; rg -= this.cm.drain;
+    let rg = 0; if (this.relics.has('r_regen')) rg += 0.6; if (this.hero.id === 'hero_knight2') rg += 0.4; rg -= this.cm.drain;
     if (rg > 0) this.hp = Math.min(this.maxHp, this.hp + rg * dt); else if (rg < 0) this.hp = Math.max(1, this.hp + rg * dt);
     if (this.relics.has('r_aura')) {
       this.auraT = (this.auraT || 0) + dt;
@@ -992,6 +1074,7 @@ export class Game {
     c.restore();
     this.drawFloorFx();
     this.drawHud();
+    this.drawSkillBtn();
   }
 
   drawFloor() {
