@@ -1,5 +1,6 @@
 import { CAMP, CAMP_GROUPS, START_RELICS, RELICS, campCost, cxStatus } from './data';
 import type { SaveData } from './save';
+import { QUESTS, questState } from './quests';
 
 // 마을 화면: 배경은 생성 일러스트. 건물을 마우스로 가리키거나 눌러 선택하면 담당 NPC 일러스트와 대사창이 열리고 거기서 구매/이동을 진행한다.
 const W = 360, H = 640;
@@ -38,11 +39,26 @@ export function openVillage(ctx: VillageCtx) {
   cleanup = () => { removeEventListener('resize', onResize); removeEventListener('keydown', kd); };
 
   function closePanel() { panelOpen = false; panel.classList.add('hidden'); panel.innerHTML = ''; hot = null; upd(); ctx.onChange(); }
+  function story(b: Bld, lines: string[], i: number, chapter: number) {
+    const n = b.npc; panelOpen = true;
+    const last = i >= lines.length - 1;
+    panel.innerHTML = `<div class="npcbox"><img class="npcimg" src="${import.meta.env.BASE_URL}assets/village/npc_${b.id}.jpg" alt="${n.name}"><div class="said"><div class="nm"><b>${n.name}</b><span>${n.role}</span><em class="gold">이야기 ${chapter + 1}장 (${i + 1}/${lines.length})</em></div><p>${lines[i]}</p></div></div><div class="row"><button class="btn" id="vnext">${last ? '보상 받기' : '다음'}</button></div>`;
+    (panel.querySelector('#vnext') as HTMLElement).onclick = () => {
+      if (!last) { ctx.sfx('ui'); story(b, lines, i + 1, chapter); return; }
+      const q = QUESTS[b.id][chapter]; save.quest[b.id] = chapter + 1; save.gold += q.reward; ctx.write(); ctx.sfx('pick'); flash = 0.6; upd(); openNpc(b, `수고했다. 보상으로 ${q.reward} 골드를 받아라.`);
+    };
+  }
   function openNpc(b: Bld, line?: string) {
     panelOpen = true; panel.classList.remove('hidden'); const n = b.npc;
     const say = line ?? n.hi;
     panel.innerHTML = `<div class="npcbox"><img class="npcimg" src="${import.meta.env.BASE_URL}assets/village/npc_${b.id}.jpg" alt="${n.name}"><div class="said"><div class="nm"><b>${n.name}</b><span>${n.role}</span><em class="gold">보유 골드 ${save.gold}</em></div><p>${say}</p></div></div><div class="row" id="vcards"></div><div class="row"><button class="btn" id="vclose">${b.kind === 'gate' ? '마을에 남는다' : '대화 끝내기'}</button></div>`;
     const row = panel.querySelector('#vcards')!;
+    { const qs = questState(save, b.id); const qb = document.createElement('button'); qb.className = 'card camp quest' + (qs.ready ? ' can' : '');
+      if (qs.q) {
+        qb.innerHTML = `<b>의뢰 ${qs.done + 1}/${qs.list.length}: ${qs.q.title}${qs.ready ? ' <i class="tag">완료 보고</i>' : ''}</b><span>${qs.q.goal} (${qs.val}/${qs.q.need})</span><span class="k">보상 ${qs.q.reward} 골드${qs.ready ? ' · 눌러서 보고하기' : ''}</span><span class="bar"><i style="width:${qs.val / qs.q.need * 100}%"></i></span>`;
+        qb.onclick = () => { if (!qs.ready) { ctx.sfx('ui'); openNpc(b, `"${qs.q!.goal}" ... 아직이다. ${qs.q!.need - qs.val}만큼 더 남았어.`); return; } ctx.sfx('pick'); story(b, qs.q!.story, 0, qs.done); };
+      } else { qb.innerHTML = `<b>의뢰 모두 완료 ${qs.list.length}/${qs.list.length}</b><span>${n.name}의 이야기를 끝까지 들었습니다.</span>`; qb.onclick = () => openNpc(b, qs.list[qs.list.length - 1].story[qs.list[qs.list.length - 1].story.length - 1]); }
+      row.appendChild(qb); }
     if (b.kind === 'camp') {
       for (const it of CAMP.filter((x) => x.group === b.id)) {
         const lv = save.up[it.id] || 0, maxed = lv >= it.max, cost = campCost(it, lv), ok = !maxed && save.gold >= cost;
@@ -86,6 +102,7 @@ export function openVillage(ctx: VillageCtx) {
     c.font = '700 12px Galmuri11, sans-serif'; c.textAlign = 'center'; const tw = c.measureText(b.name).width + 16;
     rr(b.lx - tw / 2, b.ly - 12, tw, 18, 'rgba(18,13,26,.86)'); rr(b.lx - tw / 2, b.ly - 12, tw, 2, on ? '#ffd86a' : '#6b5a8a');
     c.fillStyle = on ? '#ffd86a' : '#f0e6d0'; c.fillText(b.name, b.lx, b.ly + 1);
+    if (questState(save, b.id).ready) { const qx = b.lx - tw / 2 - 28, qy = b.ly - 22; rr(qx, qy, 30, 15, '#a8442c'); rr(qx, qy, 30, 2, '#ffb36a'); c.fillStyle = '#fff'; c.font = '700 10px Galmuri11, sans-serif'; c.fillText('의뢰', qx + 15, qy + 12); }
     if (cnt) { const bx = b.lx + tw / 2 - 4, by = b.ly - 22; rr(bx, by, 22, 15, '#2c6b3f'); rr(bx, by, 22, 2, '#7dffa0'); c.fillStyle = '#d6ffe0'; c.font = '700 11px Galmuri11, sans-serif'; c.fillText('+' + cnt, bx + 11, by + 12); }
   }
   let last = performance.now();
