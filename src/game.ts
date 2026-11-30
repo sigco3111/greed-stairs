@@ -42,6 +42,7 @@ export class Game {
   gems: Gem[] = [];
   coins: Coin[] = [];
   slashes: Slash[] = [];
+  perm: Record<string, number> = {};
   rings: Ring[] = [];
   relics = new Set<string>(); curses: string[] = []; killAcc = 0; revived = false;
   cm: CM = { eHp: 1, eSpd: 1, eDmg: 1, eCnt: 1, xp: 1, gold: 1, taken: 1, crit: 0, pspd: 1, cd: 1, might: 1, maxhp: 1, magnet: 1, drain: 0 };
@@ -120,6 +121,10 @@ export class Game {
     this.weapons = [{ id: this.hero.startWeapon, lv: 1, t: 0.3, alt: 0 }];
     this.mods = { might: 1, haste: 1, magnet: 70, speed: 1, greed: 1 };
     this.passiveLv = {}; this.relics = new Set(); this.curses = []; this.killAcc = 0; this.revived = false; this.cm = { eHp: 1, eSpd: 1, eDmg: 1, eCnt: 1, xp: 1, gold: 1, taken: 1, crit: 0, pspd: 1, cd: 1, might: 1, maxhp: 1, magnet: 1, drain: 0 };
+    { const u = this.perm; const l = (k: string) => u[k] || 0;
+      this.maxHp = Math.round(this.maxHp * (1 + 0.08 * l('hp'))); this.hp = this.maxHp;
+      this.mods.might *= 1 + 0.04 * l('might'); this.mods.speed *= 1 + 0.02 * l('speed'); this.mods.greed *= 1 + 0.05 * l('greed');
+      this.mods.magnet *= 1 + 0.08 * l('magnet'); this.mods.haste *= 1 - 0.02 * l('haste'); this.cm.xp *= 1 + 0.04 * l('xp'); }
     this.enemies = []; this.projs = []; this.gems = []; this.coins = []; this.slashes = []; this.rings = []; this.fxs = []; this.corpses = []; this.dmgs = [];
     this.time = 0; this.floor = 1; this.kills = 0; this.gold = 0; this.shake = 0; this.spawnAcc = 0;
     this.hazards = []; this.eprojs = []; this.ft = 0; this.bossSpawned = false; this.bossDefeatT = -1; this.clearedOnce = false; this.bossEnemy = null; this.trans = null; this.endKind = 'dead';

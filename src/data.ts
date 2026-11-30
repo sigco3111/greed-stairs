@@ -172,3 +172,16 @@ export const RELICS: RelicDef[] = [
   { id: 'r_aura', name: '가시 오라', desc: '몸 주위 적에게 지속 피해' },
   { id: 'r_boots', name: '바람의 장화', desc: '이동속도 +10%, 자석 범위 +40%' },
 ];
+
+// 캠프 영구 강화
+export interface CampDef { id: string; name: string; desc: (lv: number) => string; base: number; max: number; }
+export const CAMP: CampDef[] = [
+  { id: 'hp', name: '튼튼한 몸', desc: (l) => `최대 체력 +${l * 8}%`, base: 60, max: 10 },
+  { id: 'might', name: '단련된 팔', desc: (l) => `피해 +${l * 4}%`, base: 80, max: 10 },
+  { id: 'speed', name: '가벼운 걸음', desc: (l) => `이동속도 +${l * 2}%`, base: 60, max: 10 },
+  { id: 'greed', name: '탐욕', desc: (l) => `골드 획득 +${l * 5}%`, base: 50, max: 10 },
+  { id: 'xp', name: '배움', desc: (l) => `경험치 +${l * 4}%`, base: 70, max: 10 },
+  { id: 'magnet', name: '자석', desc: (l) => `흡수 범위 +${l * 8}%`, base: 40, max: 10 },
+  { id: 'haste', name: '빠른 손', desc: (l) => `공격 쿨타임 -${l * 2}%`, base: 90, max: 10 },
+];
+export const campCost = (c: CampDef, lv: number) => Math.round(c.base * (1 + lv * 0.7) * (1 + lv * lv * 0.04));

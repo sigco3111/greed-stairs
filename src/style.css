@@ -30,3 +30,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .trans .bar i{display:block;height:100%;background:#ffe9a8;transition:width .1s linear}
 
 .card.curse{border-color:#c0394b;background:#2f1c26}.card.curse b{color:#ff8a98}.card.relic{border-color:#e0b04a;background:#2e2a1c}.card.relic b{color:#ffd86a}.card.mutation{border-color:#7be0d0}
+
+.gold{color:#ffd86a}.card.camp{width:260px}.card.camp.can{border-color:#ffd86a}#menu #camp{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.overlay{justify-content:flex-start}.overlay>:first-child{margin-top:auto}.overlay>:last-child{margin-bottom:auto}
+@media (max-width:480px){#menu .row{width:100%;gap:8px}#menu .card.hero{width:calc(50% - 4px);padding:8px 8px;gap:3px}#menu .card.hero canvas{width:72px;height:72px}#menu .card.hero b{font-size:14px}#menu .card.hero span{font-size:11px}#menu .card.camp{width:100%;max-width:none}#menu h1{font-size:26px}}

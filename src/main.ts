@@ -1,5 +1,6 @@
 import { loadAssets, heroSheets } from './assets';
-import { BOSSES, ENEMIES, HEROES } from './data';
+import { BOSSES, CAMP, campCost, ENEMIES, HEROES } from './data';
+import { loadSave, writeSave } from './save';
 import { Game } from './game';
 
 const q = new URLSearchParams(location.search);
@@ -10,11 +11,35 @@ const dead = document.getElementById('dead')!;
 const trans = document.getElementById('trans')!;
 const game = new Game(canvas);
 (window as any).__g = game;
+const save = loadSave(); game.perm = save.up;
+(window as any).__save = save;
+let settled = false;
+function settle(kind: 'dead' | 'return'): number {
+  if (settled) return 0; settled = true;
+  const gain = kind === 'return' ? game.gold : Math.floor(game.gold * 0.3);
+  save.gold += gain; save.runs++; save.bestFloor = Math.max(save.bestFloor, game.floor); if (kind === 'return' && game.clearedOnce) save.clears++;
+  writeSave(save); return gain;
+}
 
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 
+function buildCamp() {
+  menu.innerHTML = `<h1>캠프</h1><div class="sub gold">보유 골드 ${save.gold}</div><div class="row" id="camp"></div><button class="btn" id="back">영웅 선택으로</button>`;
+  const row = menu.querySelector('#camp')!;
+  for (const c of CAMP) {
+    const lv = save.up[c.id] || 0; const maxed = lv >= c.max; const cost = campCost(c, lv);
+    const b = document.createElement('button'); b.className = 'card camp' + (!maxed && save.gold >= cost ? ' can' : '');
+    b.innerHTML = `<b>${c.name} Lv${lv}/${c.max}</b><span>${c.desc(lv)}${maxed ? '' : ' → ' + c.desc(lv + 1)}</span><span class="k">${maxed ? '최대' : cost + ' 골드'}</span>`;
+    b.onclick = () => { if (maxed || save.gold < cost) return; save.gold -= cost; save.up[c.id] = lv + 1; game.perm = save.up; writeSave(save); buildCamp(); };
+    row.appendChild(b);
+  }
+  (document.getElementById('back') as HTMLElement).onclick = buildMenu;
+  show(menu, true);
+}
+
 function buildMenu() {
-  menu.innerHTML = '<h1>탐욕의 계단</h1><div class="sub">영웅을 고르세요</div><div class="row" id="heroes"></div>';
+  menu.innerHTML = `<h1>탐욕의 계단</h1><div class="sub gold">보유 골드 ${save.gold} · 최고 ${save.bestFloor}층 · 도전 ${save.runs}회</div><button class="btn" id="camp">캠프 (영구 강화)</button><div class="sub">영웅을 고르세요</div><div class="row" id="heroes"></div>`;
+  (menu.querySelector('#camp') as HTMLElement).onclick = buildCamp;
   const row = menu.querySelector('#heroes')!;
   for (const h of HEROES) {
     const b = document.createElement('button'); b.className = 'card hero';
@@ -30,6 +55,7 @@ function buildMenu() {
 }
 
 function begin(id: string) {
+  settled = false;
   show(menu, false); show(dead, false); show(lvl, false); show(trans, false);
   game.start(id);
   const fl = Number(q.get('floor') || 0); if (fl > 1) game.jumpTo(fl);
@@ -71,19 +97,19 @@ game.onClear = () => {
   dead.innerHTML = `<h2>9층 보스를 쓰러뜨렸다</h2><div class="sub">첫 클리어 · ${m}분 ${s}초 · 처치 ${game.kills} · 골드 ${game.gold}</div><div class="sub">계속 내려가면 끝없는 하강이 이어집니다</div><button class="btn" id="go">계속 내려가기</button><button class="btn" id="ret">귀환</button>`;
   show(dead, true);
   (document.getElementById('go') as HTMLElement).onclick = () => { show(dead, false); game.state = 'play'; game.nextFloor(); };
-  (document.getElementById('ret') as HTMLElement).onclick = () => { game.endKind = 'return'; game.state = 'end'; showEnd('귀환했습니다'); };
+  (document.getElementById('ret') as HTMLElement).onclick = () => { game.endKind = 'return'; game.state = 'end'; showEnd('귀환했습니다', settle('return'), '100%'); };
 };
 
-function showEnd(title: string) {
+function showEnd(title: string, gain = 0, rate = '') {
   const m = Math.floor(game.time / 60), s = Math.floor(game.time % 60);
-  dead.innerHTML = `<h2>${title}</h2><div class="sub">${game.floor}층 · ${m}분 ${s}초 · 처치 ${game.kills} · 골드 ${game.gold}</div><button class="btn" id="again">다시 도전</button><button class="btn" id="tomenu">영웅 선택</button>`;
+  dead.innerHTML = `<h2>${title}</h2><div class="sub">${game.floor}층 · ${m}분 ${s}초 · 처치 ${game.kills} · 획득 골드 ${game.gold}</div><div class="sub gold">정산 +${gain} 골드 (${rate}) · 보유 ${save.gold}</div><button class="btn" id="again">다시 도전</button><button class="btn" id="tomenu">영웅 선택</button>`;
   show(dead, true);
   (document.getElementById('again') as HTMLElement).onclick = () => begin(game.hero.id);
   (document.getElementById('tomenu') as HTMLElement).onclick = () => { show(dead, false); buildMenu(); game.state = 'menu'; };
 }
 
 game.onDead = () => {
-  setTimeout(() => showEnd('쓰러졌습니다'), game.auto ? 0 : 1200);
+  const g = settle('dead'); setTimeout(() => showEnd('쓰러졌습니다', g, '30%'), game.auto ? 0 : 1200);
 };
 
 let last = performance.now(); let acc = 0;
