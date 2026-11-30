@@ -1,6 +1,7 @@
 // 탐욕의 계단: 게임 데이터 (수치는 가안, 구현 중 조정)
 
-export type WeaponId = 'sword' | 'fist' | 'spear' | 'bolt';
+export type WeaponId = 'sword' | 'fist' | 'spear' | 'bolt' | 'bow' | 'orbit' | 'bomb' | 'nova';
+export type MutId = 'fire' | 'frost' | 'thunder' | 'blast' | 'poison' | 'vampire' | 'dark';
 
 export interface HeroDef {
   id: string;
@@ -37,6 +38,21 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   fist: { id: 'fist', name: '연타', desc: '가까운 적을 빠르게 친다', cd: 0.38, dmg: 8, range: 62 },
   spear: { id: 'spear', name: '창', desc: '일직선으로 던져 관통한다', cd: 1.1, dmg: 15, range: 360, speed: 620 },
   bolt: { id: 'bolt', name: '마법탄', desc: '가까운 적을 쫓아간다', cd: 0.85, dmg: 13, range: 420, speed: 340 },
+  bow: { id: 'bow', name: '활', desc: '빠른 화살을 연달아 쏜다', cd: 0.55, dmg: 8, range: 480, speed: 740 },
+  orbit: { id: 'orbit', name: '회전 칼날', desc: '몸 주위를 도는 칼날이 닿는 적을 벤다', cd: 0, dmg: 7, range: 72 },
+  bomb: { id: 'bomb', name: '폭탄', desc: '던져서 범위 폭발을 일으킨다', cd: 1.5, dmg: 22, range: 330, speed: 1 },
+  nova: { id: 'nova', name: '충격파', desc: '주변을 밀어내는 파동을 내보낸다', cd: 2.2, dmg: 17, range: 135 },
+};
+
+export interface MutDef { id: MutId; name: string; desc: string; color: string; }
+export const MUTS: Record<MutId, MutDef> = {
+  fire: { id: 'fire', name: '화염', desc: '맞은 적이 3초간 불탄다', color: '#ff7a2a' },
+  frost: { id: 'frost', name: '빙결', desc: '맞은 적이 2초간 느려진다', color: '#7ad7ff' },
+  thunder: { id: 'thunder', name: '번개', desc: '근처 적에게 번개가 튄다', color: '#ffe94a' },
+  blast: { id: 'blast', name: '폭발', desc: '맞은 자리에 작은 폭발이 일어난다', color: '#ff5a3c' },
+  poison: { id: 'poison', name: '독', desc: '맞은 적이 4초간 중독된다', color: '#7be04a' },
+  vampire: { id: 'vampire', name: '흡혈', desc: '적중 시 체력을 조금 회복한다', color: '#e0414b' },
+  dark: { id: 'dark', name: '암흑', desc: '피해 +30%, 체력 낮은 적을 처형한다', color: '#b58cff' },
 };
 
 export interface EnemyDef {
@@ -66,10 +82,11 @@ export const ENEMIES: EnemyDef[] = [
 
 export interface Card {
   id: string;
-  kind: 'weapon' | 'passive' | 'newweapon';
+  kind: 'weapon' | 'passive' | 'newweapon' | 'mutation';
   name: string;
   desc: string;
   weapon?: WeaponId;
+  mut?: MutId;
 }
 
 export const PASSIVES: Card[] = [
