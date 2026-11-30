@@ -209,9 +209,15 @@ export const RELICS: RelicDef[] = [
 ];
 
 // 캠프 영구 강화
-export interface CampDef { id: string; name: string; desc: (lv: number) => string; base: number; max: number; group: string; }
+export interface CampDef { id: string; name: string; desc: (lv: number) => string; base: number; max: number; group: string; bl?: number; }
 export const CAMP_GROUPS: { id: string; name: string; sub: string }[] = [{ id: 'forge', name: '대장간', sub: '전투 능력' }, { id: 'yard', name: '단련장', sub: '생존과 이동' }, { id: 'altar', name: '제단과 시장', sub: '성장과 보상' }];
 export const CAMP: CampDef[] = [
+  { id: 'crit', name: '예리한 날', desc: (l) => `치명타 확률 +${l}%`, base: 140, max: 8, group: 'forge', bl: 2 },
+  { id: 'might2', name: '명품 단조', desc: (l) => `피해 +${l * 3}%`, base: 260, max: 5, group: 'forge', bl: 3 },
+  { id: 'regen', name: '회복 훈련', desc: (l) => `초당 체력 회복 +${(l * 0.1).toFixed(1)}`, base: 150, max: 5, group: 'yard', bl: 2 },
+  { id: 'hp2', name: '불굴의 몸', desc: (l) => `최대 체력 +${l * 5}%`, base: 260, max: 5, group: 'yard', bl: 3 },
+  { id: 'xpstart', name: '현자의 서', desc: (l) => `판 시작 경험치 +${l}`, base: 130, max: 5, group: 'altar', bl: 2 },
+  { id: 'greed2', name: '황금 인장', desc: (l) => `골드 획득 +${l * 4}%`, base: 260, max: 5, group: 'altar', bl: 3 },
   { id: 'hp', name: '튼튼한 몸', desc: (l) => `최대 체력 +${l * 8}%`, base: 60, max: 10, group: 'yard' },
   { id: 'might', name: '단련된 팔', desc: (l) => `피해 +${l * 4}%`, base: 80, max: 10, group: 'forge' },
   { id: 'speed', name: '가벼운 걸음', desc: (l) => `이동속도 +${l * 2}%`, base: 60, max: 10, group: 'yard' },
@@ -290,4 +296,10 @@ export const HERO_KIT: Record<string, { passive: string; skill: string; skillDes
   fantasy_warrior: { passive: '골드 +12%', skill: '융단 폭격', skillDesc: '주변에 폭탄 8발을 연달아 투하', cd: 15 },
   medieval_warrior: { passive: '치명타 확률 +6%', skill: '난사', skillDesc: '3.5초간 공격 속도 2.5배', cd: 16 },
   medieval_king: { passive: '경험치 흡수 범위 +25%', skill: '왕의 일갈', skillDesc: '넓은 범위 피해 + 강하게 밀어내고 느려지게 함', cd: 16 },
+};
+
+export const BLD_UP: Record<string, { cost: number[]; names: string[] }> = {
+  forge: { cost: [800, 2500], names: ['작은 대장간', '확장된 대장간', '명장의 대장간'] },
+  yard: { cost: [800, 2500], names: ['낡은 단련장', '정비된 단련장', '웅장한 투기장'] },
+  altar: { cost: [800, 2500], names: ['작은 제단', '번성하는 시장', '황금빛 대시장'] },
 };

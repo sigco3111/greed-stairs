@@ -199,8 +199,8 @@ export class Game {
     this.mods = { might: 1, haste: 1, magnet: 70, speed: 1, greed: 1 };
     this.passiveLv = {}; this.relics = new Set(); this.curses = []; this.killAcc = 0; this.revived = false; this.cm = { eHp: 1, eSpd: 1, eDmg: 1, eCnt: 1, xp: 1, gold: 1, taken: 1, crit: 0, pspd: 1, cd: 1, might: 1, maxhp: 1, magnet: 1, drain: 0 };
     { const u = this.perm; const l = (k: string) => u[k] || 0;
-      this.maxHp = Math.round(this.maxHp * (1 + 0.08 * l('hp'))); this.hp = this.maxHp;
-      this.mods.might *= 1 + 0.04 * l('might'); this.mods.speed *= 1 + 0.02 * l('speed'); this.mods.greed *= 1 + 0.05 * l('greed');
+      this.maxHp = Math.round(this.maxHp * (1 + 0.08 * l('hp')) * (1 + 0.05 * l('hp2'))); this.hp = this.maxHp;
+      this.mods.might *= (1 + 0.04 * l('might')) * (1 + 0.03 * l('might2')); this.cm.crit += 0.01 * l('crit'); this.mods.speed *= 1 + 0.02 * l('speed'); this.mods.greed *= (1 + 0.05 * l('greed')) * (1 + 0.04 * l('greed2'));
       this.mods.magnet *= 1 + 0.08 * l('magnet'); this.mods.haste *= 1 - 0.02 * l('haste'); this.cm.xp *= 1 + 0.04 * l('xp'); 
       const x = this.cdx; this.maxHp = Math.round(this.maxHp * (1 + (x.hp || 0))); this.hp = this.maxHp; this.mods.might *= 1 + (x.might || 0); this.mods.speed *= 1 + (x.speed || 0); this.mods.greed *= 1 + (x.gold || 0); this.mods.magnet *= 1 + (x.magnet || 0); this.cm.xp *= 1 + (x.xp || 0); this.cm.taken *= 1 - (x.taken || 0); }
     { const cm = this.cm as unknown as Record<string, number>;
@@ -210,6 +210,7 @@ export class Game {
       this.maxHp = Math.max(10, Math.round(this.maxHp * this.cm.maxhp)); this.hp = this.maxHp; this.mods.might *= this.cm.might; this.cm.might = 1; this.cm.maxhp = 1; }
     this.discover('w:' + this.hero.startWeapon);
     if (this.perm.srelic) this.relics.add(this.startRelic);
+    this.xp += (this.perm.xpstart || 0);
     this.skillCd = 6; this.skillT = 0; this.skillKind = ''; this.skillQ = []; this.skillFlash = 0;
     { const id = this.hero.id;
       if (id === 'hero_knight') this.cm.taken *= 0.93;
@@ -832,7 +833,7 @@ export class Game {
   }
 
   updateRelics(dt: number) {
-    let rg = 0; if (this.relics.has('r_regen')) rg += 0.6; if (this.hero.id === 'hero_knight2') rg += 0.4; rg -= this.cm.drain;
+    let rg = 0.1 * (this.perm.regen || 0); if (this.relics.has('r_regen')) rg += 0.6; if (this.hero.id === 'hero_knight2') rg += 0.4; rg -= this.cm.drain;
     if (rg > 0) this.hp = Math.min(this.maxHp, this.hp + rg * dt); else if (rg < 0) this.hp = Math.max(1, this.hp + rg * dt);
     if (this.relics.has('r_aura')) {
       this.auraT = (this.auraT || 0) + dt;
