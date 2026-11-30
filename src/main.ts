@@ -212,6 +212,7 @@ function loop(now: number) {
   await Promise.all([document.fonts.load('12px Galmuri11'), document.fonts.load('bold 12px Galmuri11')]);
   await loadAssets(HEROES.map((h) => h.id), [...new Set([...ENEMIES.map((e) => e.id), ...BOSSES.filter((b) => b.kind === 'voxel').map((b) => b.id)])]);
   if (q.get('auto')) game.auto = true;
+  if (q.get('curve') === '0') game.curveOn = false;
   if (q.get('seed')) game.seed = Number(q.get('seed'));
   const hero = q.get('hero');
   if (hero) begin(hero); else buildCamp();

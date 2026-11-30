@@ -141,6 +141,12 @@ export class Game {
   keys = new Set<string>();
   joy: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   auto = false; // 봇(검증용)
+  curveOn = true; // 층별 난이도 곡선(1층=1.0 유지, 2층부터 상승). ?curve=0 이면 이전 수치(비교용)
+  // 층별 추가 배율 (가안): 체력/피해/수/이동속도
+  fHp(f = this.floor) { return this.curveOn ? 1 + 0.15 * (f - 1) + 0.01 * (f - 1) * (f - 1) : 1; }
+  fDmg(f = this.floor) { return this.curveOn ? 1 + 0.1 * (f - 1) : 1; }
+  fCnt(f = this.floor) { return this.curveOn ? 1 + 0.1 * (f - 1) : 1; }
+  fSpd(f = this.floor) { return this.curveOn ? Math.min(1.25, 1 + 0.025 * (f - 1)) : 1; }
   sx = 0; sy = 0; faceT = 0; botGem: Gem | null = null; // 이동 위임: 조향 평활화/방향 전환 지연/목표 고정
   seed = 1;
 
@@ -327,23 +333,23 @@ export class Game {
 
   spawn(dt: number) {
     this.eliteT -= dt;
-    if (this.eliteT <= 0 && !this.bossEnemy && this.ft >= 12 && this.ft < FLOOR_SEC - 12 && !this.enemies.some((q) => q.elite)) { this.eliteT = 50; this.spawnElite(); }
-    let target = Math.min(230, (10 + this.time * 0.32 + (this.floor - 1) * 7) * this.cm.eCnt);
+    if (this.eliteT <= 0 && !this.bossEnemy && this.ft >= 12 && this.ft < FLOOR_SEC - 12 && !this.enemies.some((q) => q.elite)) { this.eliteT = this.curveOn ? Math.max(30, 50 - 3 * (this.floor - 1)) : 50; this.spawnElite(); }
+    let target = Math.min(230, (10 + this.time * 0.32 + (this.floor - 1) * 7) * this.cm.eCnt * this.fCnt());
     if (this.bossEnemy) target = Math.min(target, 14);
     if (this.enemies.length >= target) return;
-    this.spawnAcc += dt * (3 + this.floor * 0.6);
+    this.spawnAcc += dt * (3 + this.floor * 0.6) * this.fCnt();
     while (this.spawnAcc >= 1 && this.enemies.length < target) {
       this.spawnAcc -= 1;
       const pool = ENEMIES.filter((e) => !e.elite && (e.fl ? e.fl.includes(this.floor) : e.from <= this.floor));
       const tot = pool.reduce((a, e) => a + e.weight, 0);
       let r = this.rnd() * tot; let def = pool[0];
       for (const e of pool) { r -= e.weight; if (r <= 0) { def = e; break; } }
-      if (def.ai === 'ranged' && this.enemies.filter((q) => q.def.ai === 'ranged' && !q.elite).length >= 2 + Math.floor(this.floor / 3)) def = pool.find((q) => !q.ai) || pool[0];
+      if (def.ai === 'ranged' && this.enemies.filter((q) => q.def.ai === 'ranged' && !q.elite).length >= 2 + Math.floor(this.floor / (this.curveOn ? 2 : 3))) def = pool.find((q) => !q.ai) || pool[0];
       const ang = this.rnd() * Math.PI * 2;
       const dist = Math.max(this.w, this.h) / this.zoom * 0.6 + 40;
       const hpMul = 1 + 0.28 * (this.floor - 1) + this.time / 260;
-      const hp = def.hp * hpMul * this.cm.eHp;
-      this.enemies.push({ def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: this.rnd() * 3, flash: 0, face: 1, kx: 0, ky: 0, dmg: def.dmg * (1 + 0.14 * (this.floor - 1)) * this.cm.eDmg });
+      const hp = def.hp * hpMul * this.cm.eHp * this.fHp();
+      this.enemies.push({ def, x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, hp, maxhp: hp, t: this.rnd() * 3, flash: 0, face: 1, kx: 0, ky: 0, dmg: def.dmg * (1 + 0.14 * (this.floor - 1)) * this.cm.eDmg * this.fDmg() });
     }
   }
 
@@ -364,7 +370,7 @@ export class Game {
       }
       if (e.slowT && e.slowT > 0) e.slowT -= dt;
       const spm = e.slowT && e.slowT > 0 ? 0.5 : 1;
-      let vx = dx / d * e.def.speed * spm * this.cm.eSpd, vy = dy / d * e.def.speed * spm * this.cm.eSpd;
+      let vx = dx / d * e.def.speed * spm * this.cm.eSpd * this.fSpd(), vy = dy / d * e.def.speed * spm * this.cm.eSpd * this.fSpd();
       if (e.def.ai) {
         e.at = (e.at ?? 1 + this.rnd() * 2) - dt;
         const el = e.elite ? 1 : 0;
@@ -740,7 +746,7 @@ export class Game {
         this.atkT = 0.3; w.t = s.cd; continue;
       }
       if (w.id === 'sword' || w.id === 'fist') {
-        const t = this.nearest(s.range + 40);
+        const t = this.nearest(s.range + 10); // 판정 거리(사거리+적 반경) 밖에서 헛스윙하지 않도록
         if (!t) { w.t = 0.05; continue; }
         const ang = Math.atan2(t.y - this.py, t.x - this.px);
         this.face = Math.cos(ang) >= 0 ? 1 : -1;
@@ -1015,8 +1021,18 @@ export class Game {
   // ---------- 봇 (검증용) ----------
   botMove(): [number, number] {
     let ax = 0, ay = 0;
+    // 근접 무기 보유 시: 목표 적에게 사거리 안으로 접근한다 (이동 위임에서 공격이 닿지 않던 문제 수정)
+    let meleeR = 0, mw: { t: number } | null = null;
+    for (const wp of this.weapons) if (wp.id === 'sword' || wp.id === 'fist') { const r = this.wstats(wp).range; if (r > meleeR) { meleeR = r; mw = wp; } }
+    const tgt = meleeR > 0 ? this.nearest(420) : null;
+    const ready = mw ? mw.t <= 0.08 : false; // 쿨이 돌 때만 진입, 쿨 동안은 거리 유지(히트 앤 런)
     for (const e of this.enemies) {
       const dx = this.px - e.x, dy = this.py - e.y; const d = Math.hypot(dx, dy);
+      if (e === tgt) {
+        const rr = ready ? meleeR * 0.5 : meleeR * 1.3;
+        if (d < rr && d > 0) { const w = (rr - d) / rr; ax += dx / d * w * w * 3; ay += dy / d * w * w * 3; }
+        continue;
+      }
       if (d < 110 && d > 0) { const w = (110 - d) / 110; ax += dx / d * w * w * 3; ay += dy / d * w * w * 3; }
     }
     let best: Gem | null = null, bd = 1e9;
@@ -1027,7 +1043,12 @@ export class Game {
       this.botGem = best;
     }
     if (best && bd < 300) { ax += (best.x - this.px) / bd * 0.5; ay += (best.y - this.py) / bd * 0.5; }
-    const ne = this.nearest(260); if (ne && Math.hypot(ax, ay) < 0.3) { const d = Math.hypot(ne.x - this.px, ne.y - this.py) || 1; if (d > 90) { ax += (ne.x - this.px) / d * 0.6; ay += (ne.y - this.py) / d * 0.6; } }
+    if (tgt) {
+      const d = Math.hypot(tgt.x - this.px, tgt.y - this.py) || 1;
+      if (ready && d > meleeR * 0.7) { ax += (tgt.x - this.px) / d * 1.0; ay += (tgt.y - this.py) / d * 1.0; } // 쿨이 찼는데 사거리 밖이면 접근
+    } else {
+      const ne = this.nearest(260); if (ne && Math.hypot(ax, ay) < 0.3) { const d = Math.hypot(ne.x - this.px, ne.y - this.py) || 1; if (d > 90) { ax += (ne.x - this.px) / d * 0.6; ay += (ne.y - this.py) / d * 0.6; } }
+    }
     // 같은 자리 맴돌기 방지용 접선 성분
     
     const m = Math.hypot(ax, ay);
