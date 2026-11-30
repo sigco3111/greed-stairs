@@ -43,14 +43,15 @@ function settle(kind: 'dead' | 'return'): number {
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 
 let lastHero = HEROES[0].id;
+let backTo: () => void = () => buildMenu();
 const vroot = document.createElement('div'); vroot.id = 'village'; vroot.className = 'hidden'; document.body.appendChild(vroot);
 const vctx: VillageCtx = {
   save, root: vroot, write: () => writeSave(save),
   applyPerm: () => { game.perm = save.up; game.startRelic = save.startRelic; },
-  sfx: (n) => sfx(n as any), openCodex: () => { closeVillage(vctx); buildCodex(); },
-  onGate: () => { closeVillage(vctx); buildMenu(); }, onChange: () => { if (vroot.classList.contains('hidden')) buildMenu(); },
+  sfx: (n) => sfx(n as any), openCodex: () => { closeVillage(vctx); backTo = buildCamp; buildCodex(); }, openSettings: () => { backTo = buildCamp; buildSettings(); }, openCredits: () => { backTo = buildCamp; buildCredits(); },
+  onGate: () => { closeVillage(vctx); buildMenu(); }, onChange: () => {},
 };
-function buildCamp() { show(menu, false); openVillage(vctx); }
+function buildCamp() { show(menu, false); show(dead, false); backTo = buildMenu; openVillage(vctx); }
 (window as any).__openCamp = buildCamp;
 
 const ENEMY_KO: Record<string, string> = { slime_green: '녹색 슬라임', rat: '쥐', bat: '박쥐', goblin: '고블린', skeleton: '해골', spider: '거미', mushroom_red: '붉은 버섯', orc: '오크', ghost: '유령' };
@@ -64,7 +65,7 @@ function buildSettings() {
   rs.onchange = () => { writeSave(save); sfx('pick'); };
   rb.oninput = () => { save.opts.bgm = vol.bgm = Number(rb.value) / 100; applyVol(); upd(); };
   rb.onchange = () => writeSave(save);
-  (document.getElementById('back') as HTMLElement).onclick = buildMenu;
+  (document.getElementById('back') as HTMLElement).onclick = () => backTo();
   show(menu, true);
 }
 
@@ -81,7 +82,7 @@ function buildCredits() {
     ['참고한 게임', 'abyss-stairs (patch.gg), 원작 아이디어만 참고'],
   ];
   menu.innerHTML = `<h1>크레딧</h1>` + L.map(([a, b]) => `<div class="cx"><b>${a}</b><span> · ${b}</span></div>`).join('') + `<div class="sub">라이선스 전문은 게임 폴더의 assets/*LICENSE* 파일에 있습니다.</div><button class="btn" id="back">돌아가기</button>`;
-  (document.getElementById('back') as HTMLElement).onclick = buildMenu;
+  (document.getElementById('back') as HTMLElement).onclick = () => backTo();
   show(menu, true);
 }
 
@@ -99,16 +100,15 @@ function buildCodex() {
     sec('정예', ENEMIES.filter((e) => e.elite).map((e) => ({ k: eKey(e), name: e.name || e.id, desc: `${e.fl![0]}층 정예 · 체력 ${e.hp}${e.ai === 'ranged' ? ' · 원거리' : e.ai === 'charge' ? ' · 돌진' : ' · 강타'}` }))) +
     sec('보스', BOSSES.map((b) => ({ k: 'e:' + b.id, name: b.name || b.id, desc: '' }))) +
     `<button class="btn" id="back">돌아가기</button>`;
-  (document.getElementById('back') as HTMLElement).onclick = buildMenu;
+  (document.getElementById('back') as HTMLElement).onclick = () => backTo();
   show(menu, true);
 }
 
 function buildMenu() {
-  menu.innerHTML = `<h1>탐욕의 계단</h1><div class="sub gold">보유 골드 ${save.gold} · 최고 ${save.bestFloor}층 · 도전 ${save.runs}회</div><div class="row"><button class="btn" id="camp">캠프</button><button class="btn" id="codex">도감</button><button class="btn" id="settings">설정</button><button class="btn" id="credits">크레딧</button></div><div class="sub">난이도</div><div class="row" id="diffs"></div><div class="sub">규칙 카드 (골드 보너스, 복수 선택)</div><div class="row" id="rules"></div><div class="sub">위임 (게임 중에도 바꿀 수 있음)</div><div class="row" id="dels"></div><div class="sub">영웅을 고르세요</div><div class="row" id="heroes"></div>`;
+  menu.innerHTML = `<h1>탐욕의 계단</h1><div class="sub gold">보유 골드 ${save.gold} · 최고 ${save.bestFloor}층 · 도전 ${save.runs}회</div><div class="row"><button class="btn" id="camp">마을로</button><button class="btn" id="settings">설정</button><button class="btn" id="credits">크레딧</button></div><div class="sub">난이도</div><div class="row" id="diffs"></div><div class="sub">규칙 카드 (골드 보너스, 복수 선택)</div><div class="row" id="rules"></div><div class="sub">위임 (게임 중에도 바꿀 수 있음)</div><div class="row" id="dels"></div><div class="sub">영웅을 고르세요</div><div class="row" id="heroes"></div>`;
   (menu.querySelector('#camp') as HTMLElement).onclick = buildCamp;
-  (menu.querySelector('#codex') as HTMLElement).onclick = buildCodex;
-  (menu.querySelector('#settings') as HTMLElement).onclick = buildSettings;
-  (menu.querySelector('#credits') as HTMLElement).onclick = buildCredits;
+  (menu.querySelector('#settings') as HTMLElement).onclick = () => { backTo = buildMenu; buildSettings(); };
+  (menu.querySelector('#credits') as HTMLElement).onclick = () => { backTo = buildMenu; buildCredits(); };
   const chip = (host: Element, label: string, on: boolean, tip: string, fn: () => void) => { const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.innerHTML = `<b>${label}</b><span>${tip}</span>`; b.onclick = fn; host.appendChild(b); };
   const dr = menu.querySelector('#diffs')!; for (const d of DIFFS) chip(dr, d.name, save.opts.diff === d.id, d.desc, () => { save.opts.diff = d.id; syncOpts(); writeSave(save); buildMenu(); });
   const rr = menu.querySelector('#rules')!; for (const r of RULES) chip(rr, r.name, save.opts.rules.includes(r.id), r.desc, () => { const i = save.opts.rules.indexOf(r.id); if (i >= 0) save.opts.rules.splice(i, 1); else save.opts.rules.push(r.id); syncOpts(); writeSave(save); buildMenu(); });
@@ -182,10 +182,11 @@ game.onClear = () => {
 
 function showEnd(title: string, gain = 0, rate = '') {
   const m = Math.floor(game.time / 60), s = Math.floor(game.time % 60);
-  dead.innerHTML = `<h2>${title}</h2><div class="sub">${game.floor}층 · ${m}분 ${s}초 · 처치 ${game.kills} · 획득 골드 ${game.gold}</div><div class="sub gold">정산 +${gain} 골드 (${rate}) · 보유 ${save.gold}</div><button class="btn" id="again">다시 도전</button><button class="btn" id="tomenu">영웅 선택</button>`;
+  dead.innerHTML = `<h2>${title}</h2><div class="sub">${game.floor}층 · ${m}분 ${s}초 · 처치 ${game.kills} · 획득 골드 ${game.gold}</div><div class="sub gold">정산 +${gain} 골드 (${rate}) · 보유 ${save.gold}</div><button class="btn" id="again">다시 도전</button><button class="btn" id="tomenu">마을로</button><button class="btn" id="tohero">영웅 선택</button>`;
   show(dead, true);
   (document.getElementById('again') as HTMLElement).onclick = () => begin(game.hero.id);
-  (document.getElementById('tomenu') as HTMLElement).onclick = () => { show(dead, false); buildMenu(); game.state = 'menu'; bgm(false); };
+  (document.getElementById('tomenu') as HTMLElement).onclick = () => { show(dead, false); buildCamp(); game.state = 'menu'; bgm(false); };
+  (document.getElementById('tohero') as HTMLElement).onclick = () => { show(dead, false); buildMenu(); game.state = 'menu'; bgm(false); };
 }
 
 game.onDead = () => {
@@ -212,6 +213,6 @@ function loop(now: number) {
   if (q.get('auto')) game.auto = true;
   if (q.get('seed')) game.seed = Number(q.get('seed'));
   const hero = q.get('hero');
-  if (hero) begin(hero); else buildMenu();
+  if (hero) begin(hero); else buildCamp();
   requestAnimationFrame(loop);
 })();

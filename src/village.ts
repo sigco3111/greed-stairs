@@ -12,7 +12,7 @@ const BLDS: Bld[] = [
   { id: 'codex', name: '도감 비석', x: 205, y: 190, w: 150, h: 125, lx: 275, ly: 328, kind: 'codex', npc: { name: '오르넬 노인', role: '도감 관리인', hi: '허허, 이 비석에는 네가 만난 모든 것이 새겨진다네. 많이 발견할수록 비석이 힘을 나눠 주지.', buy: [], poor: [], max: '' } },
   { id: 'gate', name: '계단 입구', x: 140, y: 350, w: 90, h: 190, lx: 185, ly: 362, kind: 'gate', npc: { name: '무명 문지기', role: '계단 문지기', hi: '...이 아래로 내려갈 텐가. 층마다 더 깊고 더 탐욕스러운 것들이 기다린다. 준비는 끝났나?', buy: [], poor: [], max: '' } },
 ];
-export interface VillageCtx { save: SaveData; root: HTMLElement; write: () => void; applyPerm: () => void; sfx: (n: string) => void; openCodex: () => void; onGate: () => void; onChange: () => void; }
+export interface VillageCtx { save: SaveData; root: HTMLElement; write: () => void; applyPerm: () => void; sfx: (n: string) => void; openCodex: () => void; openSettings: () => void; openCredits: () => void; onGate: () => void; onChange: () => void; }
 let raf = 0, cleanup: (() => void) | null = null;
 function purchasable(save: SaveData, g: string) { return CAMP.filter((c) => c.group === g && (save.up[c.id] || 0) < c.max && save.gold >= campCost(c, save.up[c.id] || 0)).length; }
 export function closeVillage(ctx: VillageCtx) { cancelAnimationFrame(raf); cleanup?.(); cleanup = null; ctx.root.classList.add('hidden'); ctx.root.innerHTML = ''; }
@@ -21,7 +21,7 @@ export function openVillage(ctx: VillageCtx) {
   const { save, root } = ctx;
   cancelAnimationFrame(raf); cleanup?.();
   root.classList.remove('hidden');
-  root.innerHTML = `<canvas id="vc"></canvas><div id="vhud"><span class="gold" id="vgold"></span><button id="vback" class="vbtn">나가기</button></div><div id="vhint">건물을 선택하세요</div><div id="vpanel" class="hidden"></div>`;
+  root.innerHTML = `<canvas id="vc"></canvas><div id="vhud"><span class="gold" id="vgold"></span></div><div id="vhint">건물을 선택하세요</div><div id="vpanel" class="hidden"></div>`;
   const cv = root.querySelector('#vc') as HTMLCanvasElement; const c = cv.getContext('2d')!;
   const hud = root.querySelector('#vgold') as HTMLElement; const panel = root.querySelector('#vpanel') as HTMLElement; const hint = root.querySelector('#vhint') as HTMLElement;
   let scale = 1, ox = 0, oy = 0;
@@ -35,7 +35,6 @@ export function openVillage(ctx: VillageCtx) {
   cv.addEventListener('pointerdown', (e) => { if (panelOpen) return; const b = hit(toWorld(e)); hot = b || null; if (b) { ctx.sfx('ui'); openNpc(b); } });
   const kd = (e: KeyboardEvent) => { if (e.key === 'Escape' && panelOpen) closePanel(); if (!panelOpen && /^[1-5]$/.test(e.key)) { const b = BLDS[+e.key - 1]; hot = b; openNpc(b); } };
   addEventListener('keydown', kd);
-  (root.querySelector('#vback') as HTMLElement).onclick = () => { closeVillage(ctx); ctx.onChange(); };
   cleanup = () => { removeEventListener('resize', onResize); removeEventListener('keydown', kd); };
 
   function closePanel() { panelOpen = false; panel.classList.add('hidden'); panel.innerHTML = ''; hot = null; upd(); ctx.onChange(); }
@@ -66,7 +65,10 @@ export function openVillage(ctx: VillageCtx) {
       const cs = cxStatus(save.codex); const have = cs.reduce((a, x) => a + x.have, 0), tot = cs.reduce((a, x) => a + x.total, 0), on = cs.reduce((a, x) => a + x.tiers.filter((t) => t.on).length, 0), tt = cs.reduce((a, x) => a + x.tiers.length, 0);
       const bt = document.createElement('button'); bt.className = 'card camp can'; bt.innerHTML = `<b>도감 열람</b><span>발견 ${have}/${tot} · 영구 보너스 ${on}/${tt} 적용 중</span><span class="k">눌러서 도감 보기</span>`; bt.onclick = () => { closePanel(); ctx.openCodex(); }; row.appendChild(bt);
     } else {
-      const bt = document.createElement('button'); bt.className = 'card camp can'; bt.innerHTML = `<b>계단으로 내려간다</b><span>영웅을 고르고 도전을 시작합니다</span>`; bt.onclick = () => { ctx.sfx('ui'); closeVillage(ctx); ctx.onGate(); }; row.appendChild(bt);
+      const bt = document.createElement('button'); bt.className = 'card camp can'; bt.innerHTML = `<b>계단으로 내려간다</b><span>난이도, 규칙, 위임을 정하고 영웅을 골라 도전을 시작합니다</span>`; bt.onclick = () => { ctx.sfx('ui'); closeVillage(ctx); ctx.onGate(); }; row.appendChild(bt);
+      for (const [label, desc, fn] of [['설정', '소리와 진행 데이터', ctx.openSettings], ['크레딧', '사용한 에셋과 출처', ctx.openCredits]] as [string, string, () => void][]) {
+        const b2 = document.createElement('button'); b2.className = 'card camp'; b2.innerHTML = `<b>${label}</b><span>${desc}</span>`; b2.onclick = () => { ctx.sfx('ui'); closeVillage(ctx); fn(); }; row.appendChild(b2);
+      }
     }
     (panel.querySelector('#vclose') as HTMLElement).onclick = closePanel;
   }
@@ -89,7 +91,7 @@ export function openVillage(ctx: VillageCtx) {
   let last = performance.now();
   const loop = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt; if (flash > 0) flash -= dt;
-    hint.textContent = panelOpen ? '' : hot ? `${hot.name}: 눌러서 ${hot.npc.name}와 대화` : '건물을 선택하세요';
+    hint.textContent = panelOpen ? '' : hot ? `${hot.name}: 눌러서 ${hot.npc.name}와 대화` : (save.runs ? '건물을 선택하세요' : '먼저 계단 입구에서 영웅을 골라 보세요');
     if (bgOk) { if (!fill || fillKey !== innerWidth + 'x' + innerHeight) mkFill(); c.drawImage(fill!, 0, 0, innerWidth, innerHeight); }
     c.save(); c.translate(ox, oy); c.scale(scale, scale); c.imageSmoothingEnabled = false;
     c.beginPath(); c.rect(0, 0, W, H); c.clip();
