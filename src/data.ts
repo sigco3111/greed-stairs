@@ -21,6 +21,10 @@ export const HEROES: HeroDef[] = [
   { id: 'martial_hero', name: '무도가', role: '고속 근접', desc: '짧은 사거리, 가장 빠른 연타.', startWeapon: 'fist', hp: 90, speed: 185, feet: 122, body: 52, flipDefault: false },
   { id: 'huntress', name: '사냥꾼', role: '원거리', desc: '창을 던져 일직선의 적을 꿰뚫는다.', startWeapon: 'spear', hp: 90, speed: 175, feet: 97, body: 42, flipDefault: false },
   { id: 'evil_wizard', name: '마법사', role: '마법', desc: '적을 쫓아가는 마법탄을 쏜다.', startWeapon: 'bolt', hp: 80, speed: 165, feet: 100, body: 55, flipDefault: false },
+  { id: 'hero_knight2', name: '근위기사', role: '탱커', desc: '몸 주위를 도는 칼날로 적을 갈아낸다.', startWeapon: 'orbit', hp: 125, speed: 155, feet: 83, body: 39, flipDefault: false },
+  { id: 'fantasy_warrior', name: '투척 전사', role: '범위 폭발', desc: '폭탄을 던져 무리를 날려버린다.', startWeapon: 'bomb', hp: 100, speed: 165, feet: 101, body: 45, flipDefault: false },
+  { id: 'medieval_warrior', name: '용병', role: '연사', desc: '화살을 빠르게 연달아 쏜다.', startWeapon: 'bow', hp: 95, speed: 170, feet: 125, body: 68, flipDefault: false },
+  { id: 'medieval_king', name: '왕', role: '충격파', desc: '주변을 밀어내는 파동. 단단하지만 느리다.', startWeapon: 'nova', hp: 145, speed: 148, feet: 116, body: 68, flipDefault: false },
 ];
 
 export interface WeaponDef {
