@@ -1,0 +1,30 @@
+@font-face{font-family:"Galmuri11";src:url("/assets/fonts/Galmuri11.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Galmuri11";src:url("/assets/fonts/Galmuri11-Bold.woff2") format("woff2");font-weight:700}
+html,body{margin:0;height:100%;background:#14111a;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Galmuri11","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif;color:#f3ead8}
+canvas{position:fixed;inset:0;display:block}
+.overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,8,16,.82);padding:16px;box-sizing:border-box;overflow:auto}
+.overlay.hidden{display:none}
+.overlay.clear{background:rgba(10,8,16,.55)}
+h1{margin:0;font-size:30px;letter-spacing:2px;color:#ffe9a8;text-shadow:0 2px 0 #000}
+h2{margin:0;font-size:22px;color:#ffe9a8}
+.sub{color:#bdb3a0;font-size:13px;margin-top:-6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:720px}
+button{font:inherit;color:inherit;cursor:pointer}
+.card{background:#2a2236;border:2px solid #6b5a8a;border-radius:10px;padding:12px 14px;width:200px;text-align:left;display:flex;flex-direction:column;gap:6px}
+.card:hover,.card:active{border-color:#ffe9a8;background:#352b45}
+.card b{font-size:16px;color:#ffe9a8}
+.card span{font-size:13px;color:#d6cdbd;line-height:1.35}
+.card .k{font-size:11px;color:#8f84a3}
+.hero canvas{position:static;width:96px;height:96px;align-self:center;image-rendering:pixelated}
+.btn{background:#6b3fa0;border:2px solid #b996ee;border-radius:10px;padding:10px 22px;font-size:16px}
+.btn:hover{background:#7d4cbb}
+@media (max-width:480px){.card{width:calc(100vw - 48px);max-width:340px}#levelup .card{padding:8px 12px;gap:3px}#levelup .card .k{display:none}#levelup{gap:8px}}
+
+.trans{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(10,8,16,.85),rgba(10,8,16,.0));display:flex;flex-direction:column;gap:6px;align-items:center}
+.trans.hidden{display:none}
+.trans .row{display:flex;gap:6px;width:100%;max-width:720px;justify-content:center}
+.trans .card{width:auto;flex:1;min-width:0;padding:8px 8px;gap:2px;border-radius:8px}
+.trans .card b{font-size:13px}
+.trans .card span{font-size:11px}
+.trans .bar{height:4px;background:rgba(255,255,255,.2);width:100%;max-width:720px;border-radius:2px;overflow:hidden}
+.trans .bar i{display:block;height:100%;background:#ffe9a8;transition:width .1s linear}
