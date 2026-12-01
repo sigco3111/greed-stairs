@@ -9,7 +9,7 @@
 |---|---|---|
 | <img src="docs/01-village.png" width="240"> | <img src="docs/02-shop.png" width="240"> | <img src="docs/03-hero-select.png" width="240"> |
 
-| 전투 | 레벨 업 | 보스 컷인 | 정산 |
+| 전투 | 레벨 업 | 보스 컷인 (보스를 소환해 재현한 화면) | 정산 |
 |---|---|---|---|
 | <img src="docs/04-battle.png" width="200"> | <img src="docs/05-levelup.png" width="200"> | <img src="docs/06-boss-cutin.png" width="200"> | <img src="docs/07-defeat.png" width="200"> |
 
