@@ -23,9 +23,27 @@ addEventListener('pointerdown', () => { unlock(); }, { once: false });
 addEventListener('keydown', () => unlock());
 const hud = document.createElement('div'); hud.id = 'deleg'; hud.className = 'hidden'; document.body.appendChild(hud);
 function buildHud() {
-  hud.innerHTML = `<button id="dm" class="${save.opts.autoMove ? 'on' : ''}">이동 위임</button><button id="dp" class="${save.opts.autoPick ? 'on' : ''}">선택 위임</button>`;
+  hud.innerHTML = `<button id="dm" class="${save.opts.autoMove ? 'on' : ''}">이동 위임</button><button id="dp" class="${save.opts.autoPick ? 'on' : ''}">선택 위임</button><button id="dq" class="quit">도전 종료</button>`;
+  (document.getElementById('dq') as HTMLElement).onclick = askQuit;
   (document.getElementById('dm') as HTMLElement).onclick = () => { save.opts.autoMove = !save.opts.autoMove; game.autoMove = save.opts.autoMove; writeSave(save); buildHud(); };
   (document.getElementById('dp') as HTMLElement).onclick = () => { save.opts.autoPick = !save.opts.autoPick; writeSave(save); buildHud(); if (save.opts.autoPick && game.state === 'levelup') game.pick(bestCard(game.choices)); };
+}
+const quitBox = document.createElement('div'); quitBox.id = 'quit'; quitBox.className = 'overlay hidden'; document.body.appendChild(quitBox);
+const toast = document.createElement('div'); toast.id = 'toast'; toast.className = 'hidden'; document.body.appendChild(toast);
+function askQuit() {
+  if (game.state === 'dead' || game.state === 'menu' || game.state === 'end' || quitBox.classList.contains('hidden') === false) return;
+  game.frozen = true; game.joy = null;
+  const gain = Math.floor(game.gold * 0.3);
+  quitBox.innerHTML = `<h2>도전을 종료할까요?</h2><div class="sub">${game.floor}층 · 처치 ${game.kills} · 이번 판 골드 ${game.gold}</div><div class="sub gold">종료하면 정산 +${gain} 골드 (30%, 쓰러졌을 때와 같음)</div><div class="sub">이번 판은 여기서 끝나고 마을로 돌아갑니다</div><button class="btn" id="qkeep">계속하기</button><button class="btn" id="qend">종료하고 마을로</button>`;
+  show(quitBox, true);
+  (document.getElementById('qkeep') as HTMLElement).onclick = () => { game.frozen = false; show(quitBox, false); };
+  (document.getElementById('qend') as HTMLElement).onclick = () => {
+    show(quitBox, false); game.frozen = false;
+    const got = settle('dead');
+    game.state = 'menu'; bgm(false); show(hud, false); show(lvl, false); show(trans, false); show(dead, false);
+    buildCamp();
+    toast.textContent = `도전 종료 · 정산 +${got} 골드 (보유 ${save.gold})`; show(toast, true); setTimeout(() => show(toast, false), 3500);
+  };
 }
 function bestCard(cards: { kind: string }[]): number {
   const rank: Record<string, number> = { evolve: 9, mutation: 6, weapon: 5, newweapon: 4, relic: 4, passive: 3, curse: 0 };
@@ -201,7 +219,8 @@ function loop(now: number) {
   const speed = Number(q.get('speed') || 1);
   acc += Math.min(0.1, (now - last) / 1000) * speed; last = now;
   const step = 1 / 60;
-  while (acc >= step) { game.update(step); acc -= step; }
+  while (acc >= step) {
+    if (game.frozen) { acc = 0; break; } game.update(step); acc -= step; }
   const ti = trans.querySelector('.bar i') as HTMLElement | null; if (ti && game.trans) ti.style.width = Math.max(0, game.trans.t / 6 * 100) + '%';
   game.render();
   requestAnimationFrame(loop);

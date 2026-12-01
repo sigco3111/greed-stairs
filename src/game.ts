@@ -95,6 +95,7 @@ export class Game {
   ctx: CanvasRenderingContext2D;
   w = 0; h = 0; dpr = 1; zoom = 1;
   state: GameState = 'menu';
+  frozen = false;
   hero: HeroDef = HEROES[0];
 
   // 플레이어
@@ -181,7 +182,8 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       this.keys.add(k);
-      if ((k === ' ' || k === 'e') && this.state === 'play') { this.castSkill(); e.preventDefault(); }
+      if ((k === ' ' || k === 'e') && this.state === 'play' && !this.frozen) { this.castSkill(); e.preventDefault(); }
+      if (this.frozen) return;
       if (['1', '2', '3'].includes(k)) { if (this.state === 'levelup') this.pick(Number(k) - 1); else if (this.state === 'play' && this.trans) this.pickTrans(Number(k) - 1); }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -415,7 +417,7 @@ export class Game {
   inRange(x: number, y: number, r: number, fn: (e: Enemy) => void) { for (const e of this.enemies.slice()) if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) < r + e.def.r) fn(e); }
   pushEnemy(e: Enemy, k: number) { if (e.def.ai === "ranged") k *= 0.2; const dx = e.x - this.px, dy = e.y - this.py, d = Math.hypot(dx, dy) || 1; return [dx / d * k, dy / d * k]; }
   castSkill() {
-    if (this.state !== 'play' || this.skillCd > 0) return false;
+    if (this.state !== 'play' || this.frozen || this.skillCd > 0) return false;
     const id = this.hero.id; const kit = HERO_KIT[id]; if (!kit) return false;
     const S = this.skillDmg(); this.skillCdMax = kit.cd * (1 - (this.cdx.skillcd || 0)) * (1 - 0.02 * (this.perm.skcd || 0)); this.skillCd = this.skillCdMax; this.onSkill?.(id); this.skillFlash = 0.35; sfx('boss');
     const ring = (r: number, col: string) => this.rings.push({ x: this.px, y: this.py - 10, r, t: 0, dur: 0.5, col });

@@ -58,3 +58,7 @@ input[type=range]{width:80%;max-width:360px;accent-color:#b996ee;margin:6px 0 14
 .said{margin:-46px 12px 0;position:relative;background:rgba(24,18,34,.95);border:2px solid #6b5a8a;border-radius:10px;padding:8px 12px 10px;text-align:left}.said .nm{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.said .nm b{color:#ffe9a8;font-size:16px}.said .nm span{color:#a79bbb;font-size:11px}.said .nm em{margin-left:auto;font-style:normal;font-size:12px}.said p{margin:0;color:#f0e6d0;font-size:14px;line-height:1.5;min-height:42px}
 #vpanel #vcards{padding:0 10px}
 .card.camp.quest{border-style:dashed}.card.camp.quest.can{border-style:solid}
+
+#deleg button.quit{border-color:#6b3a3a;color:#e8b4b4}
+#quit{z-index:40}
+#toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;background:rgba(20,16,30,.92);border:2px solid #ffd86a;border-radius:10px;color:#ffd86a;padding:8px 14px;font-size:14px;pointer-events:none;white-space:nowrap}#toast.hidden{display:none}
